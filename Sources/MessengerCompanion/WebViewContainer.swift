@@ -4,6 +4,7 @@
 //
 //  Composant SwiftUI wrapping WKWebView.
 //  Utilise NSViewRepresentable pour l'intégration WebKit.
+//  Le WKWebView est TOUJOURS créé (pas de condition sur isMessengerLoaded).
 //
 
 import SwiftUI
@@ -13,18 +14,20 @@ struct WebViewContainer: NSViewRepresentable {
     @ObservedObject var viewModel: AppState
 
     func makeNSView(context: Context) -> WKWebView {
+        // Configuration de base avec stockage persistant par défaut
         let config = WKWebViewConfiguration()
+        config.websiteDataStore = WKWebsiteDataStore.default()
+        config.preferences.setValue(true, forKey: "javaScriptEnabled")
 
-        // IMPORTANT: Utiliser le stockage de données persistant par défaut.
-        // Les cookies et sessions sont conservés entre les lancements.
-        // Configuration by default is sufficient for Messenger
-
+        // Créer le WKWebView avec une frame vide — SwiftUI le dimensionnera
         let webView = WKWebView(frame: .zero, configuration: config)
 
-        // Activer le support des cookies
-        webView.configuration.preferences.setValue(true, forKey: "developerExtrasEnabled")
+        // En mode debug, permettre l'inspection via Safari Web Inspector
+        #if DEBUG
+        webView.isInspectable = true
+        #endif
 
-        // Liaison avec l'état de l'application
+        // Lier au state de l'application
         viewModel.setWebView(webView)
 
         // Charger Messenger
@@ -34,6 +37,18 @@ struct WebViewContainer: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: WKWebView, context: Context) {
-        // Pas d'action nécessaire ici - la gestion est faite via AppState
+        // Le WKWebView est créé une seule fois dans makeNSView.
+        // Les mises à jour d'état (chargement, erreur) sont gérées via AppState.
     }
 }
+
+// MARK: - Preview
+
+#if DEBUG
+#Preview {
+    ZStack {
+        Color(nsColor: .windowBackgroundColor)
+        WebViewContainer(viewModel: AppState())
+    }
+}
+#endif

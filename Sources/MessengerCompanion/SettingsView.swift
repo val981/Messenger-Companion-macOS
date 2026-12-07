@@ -38,7 +38,7 @@ struct SettingsView: View {
 
             Section("À propos") {
                 LabeledContent("Application", value: "Messenger Companion")
-                LabeledContent("Version", value: "1.0.0")
+                LabeledContent("Version", value: "2.0.0")
                 LabeledContent("Technologie", value: "SwiftUI + WebKit")
                 Text("Cette application charge le véritable service Messenger.com via WebKit. Elle ne stocke aucun identifiant, mot de passe ou token.")
                     .font(.caption)
@@ -51,10 +51,23 @@ struct SettingsView: View {
     private func clearWebsiteData() {
         isClearing = true
         let dataStore = WKWebsiteDataStore.default()
-        let dataTypes: Set<String> = []
-        dataStore.fetchDataRecords(ofTypes: dataTypes) { records in
-            dataStore.removeData(ofTypes: dataTypes, for: records) {
-                isClearing = false
+
+        // Utiliser les types de données WebKit réels (API officielle)
+        let dataTypes = [
+            WKWebsiteDataTypeCookies,
+            WKWebsiteDataTypeLocalStorage,
+            WKWebsiteDataTypeSessionStorage,
+            WKWebsiteDataTypeIndexedDBDatabases,
+            WKWebsiteDataTypeWebSQLDatabases
+        ]
+
+        dataStore.fetchDataRecords(ofTypes: Set(dataTypes)) { records in
+            print("[MessengerCompanion] \(records.count) enregistrement(s) de données trouvé(s)")
+
+            for record in records {
+                dataStore.removeData(ofTypes: Set(dataTypes), for: [record]) {
+                    isClearing = false
+                }
             }
         }
     }

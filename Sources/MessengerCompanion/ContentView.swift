@@ -3,140 +3,118 @@
 //  MessengerCompanion
 //
 //  Vue principale de l'application.
-//  Combine la barre d'outils native et le composant WebKit.
+//  Affiche une toolbar native macOS + WKWebView occupant toute la fenêtre.
 //
 
 import SwiftUI
 
 struct ContentView: View {
-    let viewModel: AppState
+    @ObservedObject var viewModel: AppState
     @State private var showSettings = false
 
     var body: some View {
-        ZStack {
-            VStack(spacing: 0) {
-                // URL Bar - native macOS style
-                URLBarView(
-                    currentURL: viewModel.currentURL?.absoluteString ?? "https://www.messenger.com/",
-                    isMessengerLoaded: viewModel.isMessengerLoaded
-                )
-                .padding(.horizontal)
-                .padding(.bottom, 4)
+        VStack(spacing: 0) {
+            // === Toolbar native ===
+            ToolbarView(
+                canGoBack: viewModel.canGoBack,
+                canGoForward: viewModel.canGoForward,
+                isLoading: viewModel.isLoading,
+                isMessengerLoaded: viewModel.isMessengerLoaded,
+                currentURL: viewModel.currentURL?.absoluteString ?? "https://www.messenger.com/",
+                onGoBack: { viewModel.goBack() },
+                onGoForward: { viewModel.goForward() },
+                onRefresh: { viewModel.refresh() },
+                onOpenInSafari: { viewModel.openInSafari() },
+                onOpenSettings: { showSettings = true }
+            )
 
-                Divider()
+            // === Séparateur ===
+            Rectangle()
+                .fill(Color(nsColor: .separatorColor))
+                .frame(height: 1)
 
-                // Main content area
-                if viewModel.isMessengerLoaded {
-                    WebViewContainer(viewModel: viewModel)
-                } else if let error = viewModel.errorMessage {
-                    ErrorView(message: error) {
-                        viewModel.loadMessenger()
-                    }
-                } else {
-                    // Loading / initial state
-                    InitialLoadingView()
+            // === Contenu principal : WebView toujours présent ===
+            ZStack {
+                WebViewContainer(viewModel: viewModel)
+
+                // Overlay de chargement (visible uniquement pendant le chargement)
+                if viewModel.isLoading && !viewModel.isMessengerLoaded {
+                    loadingOverlay
+                }
+
+                // Overlay d'erreur (visible uniquement en cas d'erreur)
+                if let error = viewModel.errorMessage {
+                    errorOverlay(message: error)
                 }
             }
         }
         .onAppear {
             viewModel.initialize()
         }
-    }
-}
-
-// MARK: - URL Bar
-
-struct URLBarView: View {
-    let currentURL: String
-    let isMessengerLoaded: Bool
-
-    var body: some View {
-        HStack(spacing: 8) {
-            // Connection indicator
-            Image(systemName: isMessengerLoaded ? "checkmark.circle.fill" : "circle.dashed")
-                .foregroundColor(isMessengerLoaded ? .green : .orange)
-                .font(.system(size: 12))
-
-            // URL text
-            Text(currentURL)
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundColor(.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-
-            Spacer()
-
-            // Refresh button
-            Button(action: {}) {
-                Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 14))
-            }
-            .buttonStyle(.plain)
-            .foregroundColor(.secondary)
+        .frame(minWidth: 900, minHeight: 620)
+        .sheet(isPresented: $showSettings) {
+            SettingsView()
+                .frame(width: 520, height: 380)
         }
-        .padding(6)
-        .background(Color(nsColor: .textBackgroundColor))
     }
-}
 
-// MARK: - Initial Loading View
+    // MARK: - Loading overlay
 
-struct InitialLoadingView: View {
-    var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "message.fill")
-                .font(.system(size: 48))
-                .foregroundColor(.blue)
+    private var loadingOverlay: some View {
+        ZStack {
+            Color(nsColor: .windowBackgroundColor).opacity(0.95)
 
-            Text("Messenger")
-                .font(.title2)
-                .fontWeight(.semibold)
+            VStack(spacing: 20) {
+                ProgressView()
+                    .progressViewStyle(.circular)
+                    .controlSize(.large)
 
-            Text("Chargement de messenger.com…")
-                .font(.body)
-                .foregroundColor(.secondary)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-// MARK: - Error View
-
-struct ErrorView: View {
-    let message: String
-    let retryAction: () -> Void
-
-    var body: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 48))
-                .foregroundColor(.orange)
-
-            Text("Connexion interrompue")
-                .font(.title2)
-                .fontWeight(.semibold)
-
-            Text(message)
-                .font(.body)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
-
-            HStack(spacing: 12) {
-                Button("Réessayer") {
-                    retryAction()
-                }
-                .buttonStyle(.bordered)
-                .tint(.blue)
-
-                Button("Ouvrir dans Safari") {
-                    NSWorkspace.shared.open(URL(string: "https://www.messenger.com/")!)
-                }
-                .buttonStyle(.bordered)
+                Text("Chargement de Messenger…")
+                    .font(.body)
+                    .foregroundColor(.secondary)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding()
+        .transition(.opacity)
+    }
+
+    // MARK: - Error overlay
+
+    private func errorOverlay(message: String) -> some View {
+        ZStack {
+            Color(nsColor: .windowBackgroundColor).opacity(0.97)
+
+            VStack(spacing: 20) {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 48))
+                    .foregroundColor(.orange)
+
+                Text("Connexion interrompue")
+                    .font(.title2)
+                    .fontWeight(.semibold)
+
+                Text(message)
+                    .font(.body)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 40)
+
+                HStack(spacing: 12) {
+                    Button("Réessayer") {
+                        viewModel.loadMessenger()
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.blue)
+                    .keyboardShortcut("r", modifiers: [.command])
+
+                    Button("Ouvrir dans Safari") {
+                        NSWorkspace.shared.open(URL(string: "https://www.messenger.com/")!)
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+            .padding(40)
+        }
+        .transition(.opacity)
     }
 }
 

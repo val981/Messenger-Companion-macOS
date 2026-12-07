@@ -15,15 +15,16 @@ struct MessengerCompanionApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(viewModel: viewModel)
-                .onAppear {
-                    viewModel.initialize()
-                }
-                .frame(minWidth: 700, minHeight: 500)
+                .frame(minWidth: 900, minHeight: 620)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .windowStyle(.hiddenTitleBar)
         .commands {
-            CommandGroup(replacing: .appInfo) {}
+            CommandGroup(replacing: .appInfo) {
+                Button("À propos de Messenger Companion") {
+                    NSApp.orderFrontStandardAboutPanel()
+                }
+            }
             CommandGroup(after: .appTermination) {
                 Button("Vérifier les mises à jour…") {
                     // Placeholder: could link to GitHub releases
