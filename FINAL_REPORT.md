@@ -18,7 +18,7 @@ L'application est **complètement compilée et fonctionnelle**. Le bundle `.app`
 ## 2. Chemin du Bundle
 
 ```
-/Users/lyndon/.lmstudio/apps/bionic/projects/d49037d8-47f4-5808-9028-c707de117f8f/workspace/MessengerCompanion/Messenger Companion.app
+/Users/lyndon/Documents/Projets/Messenger Companion/Messenger Companion.app
 ```
 
 ### Installer dans le dossier Applications
@@ -37,7 +37,7 @@ cp -r "Messenger Companion.app" /Applications/
 ### Lancer depuis le Terminal
 
 ```bash
-open "/Users/lyndon/.lmstudio/apps/bionic/projects/d49037d8-47f4-5808-9028-c707de117f8f/workspace/MessengerCompanion/Messenger Companion.app"
+open "/Users/lyndon/Documents/Projets/Messenger Companion/Messenger Companion.app"
 ```
 
 ---
