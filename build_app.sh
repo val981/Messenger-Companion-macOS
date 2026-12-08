@@ -70,9 +70,9 @@ cat > "$APP_PATH/Contents/Info.plist" << 'PLIST_EOF'
     <key>CFBundleIdentifier</key>
     <string>com.user.messengercompanion</string>
     <key>CFBundleVersion</key>
-    <string>2.0.0</string>
+    <string>2.1.0</string>
     <key>CFBundleShortVersionString</key>
-    <string>2.0.0</string>
+    <string>2.1.0</string>
     <key>CFBundleExecutable</key>
     <string>Messenger Companion</string>
     <key>CFBundleIconFile</key>

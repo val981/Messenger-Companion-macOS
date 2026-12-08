@@ -4,6 +4,7 @@
 //
 //  Barre d'outils native macOS avec boutons de navigation,
 //  identité de l'application et accès aux paramètres.
+//  Design Aqua-inspired moderne.
 //
 
 import SwiftUI
@@ -24,100 +25,159 @@ struct ToolbarView: View {
     var body: some View {
         HStack(spacing: 0) {
             // === Gauche : Navigation ===
-            HStack(spacing: 2) {
-                navigationButton(
+            HStack(spacing: 1) {
+                navButton(
                     systemImage: "chevron.left",
-                    label: "Retour",
-                    isEnabled: canGoBack,
-                    action: onGoBack
+                    isActive: canGoBack,
+                    action: onGoBack,
+                    shortcutKey: "["
                 )
 
-                navigationButton(
+                navButton(
                     systemImage: "chevron.right",
-                    label: "Avant",
-                    isEnabled: canGoForward,
-                    action: onGoForward
+                    isActive: canGoForward,
+                    action: onGoForward,
+                    shortcutKey: "]"
                 )
 
-                navigationButton(
+                navButton(
                     systemImage: "arrow.clockwise",
-                    label: "Actualiser",
-                    isEnabled: !isLoading,
-                    action: onRefresh
+                    isActive: !isLoading,
+                    action: onRefresh,
+                    shortcutKey: "r"
                 )
-                .disabled(isLoading)
             }
+            .padding(.leading, 2)
 
             Spacer()
 
-            // === Centre : Identité ===
-            HStack(spacing: 6) {
+            // === Centre : Identité Messenger ===
+            HStack(spacing: 8) {
+                // Icone Messenger
                 Image(systemName: "message.fill")
-                    .font(.system(size: 13))
-                    .foregroundColor(.blue)
+                    .font(.system(size: 14))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [.blue, Color.blue.opacity(0.75)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
 
                 Text("Messenger Companion")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(.primary)
+                    .font(.system(size: 13, weight: .medium, design: .default))
+                    .foregroundStyle(.primary)
             }
 
             Spacer()
 
-            // === Droite : Actions ===
-            HStack(spacing: 2) {
-                // Indicateur de connexion
-                Image(systemName: isMessengerLoaded ? "lock.shield" : "circle.dashed")
-                    .font(.system(size: 11))
-                    .foregroundColor(isMessengerLoaded ? .green : .orange)
-                    .help(isMessengerLoaded ? "Connexion sécurisée" : "En attente de connexion")
+            // === Droite : Status + Actions ===
+            HStack(spacing: 1) {
+                // Indicateur de statut
+                statusIndicator
 
                 Divider()
-                    .frame(height: 16)
+                    .frame(height: 18)
 
-                Button(action: onOpenInSafari) {
-                    Image(systemName: "safari")
-                        .font(.system(size: 13))
-                }
-                .buttonStyle(.plain)
-                .foregroundColor(.secondary)
-                .help("Ouvrir dans Safari")
+                // Bouton Safari
+                actionButton(
+                    systemImage: "safari",
+                    action: onOpenInSafari,
+                    tooltip: "Ouvrir dans Safari"
+                )
 
                 Divider()
-                    .frame(height: 16)
+                    .frame(height: 18)
 
-                Button(action: onOpenSettings) {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 13))
-                }
-                .buttonStyle(.plain)
-                .foregroundColor(.secondary)
-                .help("Paramètres")
+                // Bouton Paramètres
+                actionButton(
+                    systemImage: "gearshape",
+                    action: onOpenSettings,
+                    tooltip: "Paramètres"
+                )
             }
         }
-        .frame(height: 38)
-        .padding(.horizontal, 10)
-        .background(Color(nsColor: .textBackgroundColor))
-        .animation(.easeInOut(duration: 0.15), value: isLoading)
+        .frame(height: 40)
+        .padding(.horizontal, 12)
+        .background(
+            Color(nsColor: .textBackgroundColor)
+        )
+        .overlay(
+            Rectangle()
+                .fill(Color(nsColor: .separatorColor))
+                .frame(height: 0.5),
+            alignment: .bottom
+        )
     }
 
-    // MARK: - Navigation button
+    // MARK: - Status indicator
 
-    private func navigationButton(
+    @ViewBuilder
+    private var statusIndicator: some View {
+        if isLoading {
+            ProgressView()
+                .progressViewStyle(.circular)
+                .controlSize(.small)
+                .foregroundStyle(.secondary)
+                .help("Chargement en cours…")
+        } else if isMessengerLoaded {
+            Image(systemName: "lock.shield.fill")
+                .font(.system(size: 10))
+                .foregroundStyle(.green)
+                .help("Connexion sécurisée")
+        } else {
+            Image(systemName: "circle.dashed")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .help("En attente de connexion")
+        }
+    }
+
+    // MARK: - Navigation button (with keyboard shortcut hint)
+
+    private func navButton(
         systemImage: String,
-        label: String,
-        isEnabled: Bool,
-        action: @escaping () -> Void
+        isActive: Bool,
+        action: @escaping () -> Void,
+        shortcutKey: String
     ) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 12))
+                .font(.system(size: 13, weight: .regular))
         }
         .buttonStyle(.plain)
-        .foregroundColor(isEnabled ? Color(nsColor: .labelColor) : Color(nsColor: .secondaryLabelColor))
+        .foregroundStyle(isActive ? Color(nsColor: .labelColor) : Color(nsColor: .secondaryLabelColor).opacity(0.5))
+        .frame(width: 30, height: 28)
+        .background(
+            isActive
+                ? Color(nsColor: .controlBackgroundColor).opacity(0.45).cornerRadius(6)
+                : Color.clear.cornerRadius(6)
+        )
+        .help("Cmd + \(shortcutKey.uppercased())")
+        .keyboardShortcut(KeyEquivalent(shortcutKey.uppercased().first!))
+        .disabled(!isActive)
+    }
+
+    // MARK: - Action button (small, no background)
+
+    private func actionButton(
+        systemImage: String,
+        action: @escaping () -> Void,
+        tooltip: String
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
         .frame(width: 28, height: 28)
-        .background(isEnabled ? Color(nsColor: .controlBackgroundColor).opacity(0.5) : Color.clear)
-        .cornerRadius(5)
-        .help(label)
+        .background(
+            Color(nsColor: .controlBackgroundColor)
+                .opacity(0.35)
+                .cornerRadius(5)
+        )
+        .help(tooltip)
     }
 }
 
@@ -141,7 +201,7 @@ struct ToolbarView: View {
 
         Rectangle()
             .fill(Color(nsColor: .windowBackgroundColor))
-            .frame(height: 200)
+            .frame(height: 150)
     }
 }
 #endif

@@ -4,6 +4,7 @@
 //
 //  Vue principale de l'application.
 //  Affiche une toolbar native macOS + WKWebView occupant toute la fenêtre.
+//  Design Aqua-inspired moderne.
 //
 
 import SwiftUI
@@ -28,18 +29,13 @@ struct ContentView: View {
                 onOpenSettings: { showSettings = true }
             )
 
-            // === Séparateur ===
-            Rectangle()
-                .fill(Color(nsColor: .separatorColor))
-                .frame(height: 1)
-
             // === Contenu principal : WebView toujours présent ===
             ZStack {
                 WebViewContainer(viewModel: viewModel)
 
                 // Overlay de chargement (visible uniquement pendant le chargement)
                 if viewModel.isLoading && !viewModel.isMessengerLoaded {
-                    loadingOverlay
+                    loadingOverlay(progress: viewModel.loadProgress)
                 }
 
                 // Overlay d'erreur (visible uniquement en cas d'erreur)
@@ -60,61 +56,93 @@ struct ContentView: View {
 
     // MARK: - Loading overlay
 
-    private var loadingOverlay: some View {
+    private func loadingOverlay(progress: Double) -> some View {
         ZStack {
-            Color(nsColor: .windowBackgroundColor).opacity(0.95)
+            // Fond semi-transparent
+            Color(nsColor: .windowBackgroundColor).opacity(0.92)
 
-            VStack(spacing: 20) {
-                ProgressView()
-                    .progressViewStyle(.circular)
-                    .controlSize(.large)
+            VStack(spacing: 24) {
+                // Progression circulaire
+                ProgressView(value: progress, total: 1.0)
+                    .progressViewStyle(CircularProgressViewStyle(tint: .blue))
+                    .scaleEffect(1.2)
 
+                // Texte de statut
                 Text("Chargement de Messenger…")
-                    .font(.body)
-                    .foregroundColor(.secondary)
+                    .font(.system(size: 14, weight: .regular, design: .default))
+                    .foregroundStyle(.secondary)
             }
+            .padding(32)
         }
-        .transition(.opacity)
+        .transition(.opacity.combined(with: .scale(scale: 0.95)))
     }
 
     // MARK: - Error overlay
 
     private func errorOverlay(message: String) -> some View {
         ZStack {
-            Color(nsColor: .windowBackgroundColor).opacity(0.97)
+            // Fond semi-transparent
+            Color(nsColor: .windowBackgroundColor).opacity(0.95)
 
             VStack(spacing: 20) {
+                // Icône d'erreur
                 Image(systemName: "exclamationmark.triangle")
-                    .font(.system(size: 48))
-                    .foregroundColor(.orange)
+                    .font(.system(size: 52))
+                    .foregroundStyle(.orange)
+                    .symbolRenderingMode(.multicolor)
 
+                // Titre
                 Text("Connexion interrompue")
-                    .font(.title2)
-                    .fontWeight(.semibold)
+                    .font(.system(size: 17, weight: .semibold, design: .default))
+                    .foregroundStyle(.primary)
 
+                // Message d'erreur
                 Text(message)
-                    .font(.body)
-                    .foregroundColor(.secondary)
+                    .font(.system(size: 13, weight: .regular, design: .default))
+                    .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, 40)
+                    .lineSpacing(2)
+                    .padding(.horizontal, 30)
 
-                HStack(spacing: 12) {
+                // Boutons d'action
+                HStack(spacing: 14) {
                     Button("Réessayer") {
                         viewModel.loadMessenger()
                     }
-                    .buttonStyle(.bordered)
-                    .tint(.blue)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.white)
+                    .font(.system(size: 13, weight: .medium, design: .default))
                     .keyboardShortcut("r", modifiers: [.command])
+                    .frame(minWidth: 110)
+                    .padding(.vertical, 8)
+                    .background(
+                        LinearGradient(
+                            colors: [.blue, Color.blue.opacity(0.85)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .cornerRadius(8)
 
                     Button("Ouvrir dans Safari") {
                         NSWorkspace.shared.open(URL(string: "https://www.messenger.com/")!)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .font(.system(size: 13, weight: .regular, design: .default))
+                    .frame(minWidth: 130)
+                    .padding(.vertical, 8)
+                    .background(
+                        Color(nsColor: .controlBackgroundColor)
+                            .opacity(0.6)
+                    )
+                    .cornerRadius(8)
                 }
+                .padding(.horizontal, 30)
             }
             .padding(40)
         }
-        .transition(.opacity)
+        .transition(.opacity.combined(with: .scale(scale: 0.95)))
     }
 }
 

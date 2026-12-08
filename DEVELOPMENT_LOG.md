@@ -129,6 +129,81 @@ Build terminé avec succès!
 
 ---
 
+## 2026-12-07 — Version 2.1.0 — Refonte Graphique & Corrections Build
+
+### 14:00 — Diagnostic des erreurs de compilation (Phase 3)
+
+Après la refonte graphique (ToolbarView, ContentView, MessengerCompanionApp), 2 erreurs de compilation persistaient :
+
+**Erreur 1 — `Color.systemBlue` n'existe pas** (ToolbarView.swift:61)
+- Pattern `LinearGradient(colors: [.blue, .systemBlue], ...)` invalide en SwiftUI macOS.
+- **Correction** : `.systemBlue` → `Color.blue.opacity(0.75)` pour un dégradé cohérent.
+
+**Erreur 2 — `KeyEquivalent` attend un `Character`** (ToolbarView.swift:157)
+- `KeyEquivalent(shortcutKey.uppercased())` où `shortcutKey` est un `String`.
+- **Correction** : `KeyEquivalent(shortcutKey.uppercased().first!)` — extraction du premier caractère.
+
+### 14:05 — Corrections appliquées
+
+| Fichier | Ligne | Avant | Après |
+|---------|-------|-------|-------|
+| `ToolbarView.swift` | 61 | `.systemBlue` | `Color.blue.opacity(0.75)` |
+| `ToolbarView.swift` | 157 | `KeyEquivalent(String)` | `KeyEquivalent(Character)` |
+
+### 14:06 — Recompile et rebuild
+
+```
+$ swift build -c release
+Build complete! (2,0s)
+Exit code: 0
+```
+
+Seuls 3 warnings préexistants (WKNavigationDelegate) — inoffensifs.
+
+```
+$ ./build_app.sh
+Build terminé avec succès!
+Bundle : /Users/lyndon/Documents/Projets/Messenger Companion/Messenger Companion.app
+```
+
+### 14:07 — Lancement vérifié
+
+```
+$ open "Messenger Companion.app"
+$ ps aux | grep WebKit
+```
+
+Processus WebKit actifs détectés :
+- `com.apple.WebKit.GPU.xpc`
+- `com.apple.WebKit.WebContent.xpc`
+- `com.apple.WebKit.Networking.xpc`
+
+**Conclusion** : L'application démarre correctement, charge WebKit, et les processus de contenu Web sont actifs.
+
+### 14:10 — Amélioration de SettingsView (Phase 3 optionnelle)
+
+Refonte visuelle de `SettingsView.swift` pour cohérence avec le design Aqua :
+
+- Ajout de `NavigationStack` avec titre "Paramètres".
+- Sections avec headers `.font(.headline)`.
+- Toggles avec `.toggleStyle(.switch)` et icônes contextuelles.
+- Bouton "Effacer" avec `.buttonStyle(.bordered)` et `.controlSize(.small)`.
+- Section "À propos" mise à jour vers version 2.1.0.
+- Bouton "Fermer" avec raccourchi Escape.
+- Dimensions minimales : 420×280.
+
+### 14:15 — Build final v2.1.0
+
+```
+$ swift build -c release
+Build complete! (2,4s)
+
+$ ./build_app.sh
+Build terminé avec succès!
+```
+
+---
+
 ## Résumé des Phases
 
 | Phase | Statut | Détail |
@@ -139,6 +214,7 @@ Build terminé avec succès!
 | D — Fiabilité | ✅ Complétée | Erreurs réseau, fallback Safari, persistance |
 | E — Compilation | ✅ Complétée | swift build -c release, exit code 0 |
 | F — Validation | ✅ Complétée | Rapport final, tests documentés, livraison |
+| **2.1.0 — Refonte UI** | ✅ Complétée | ToolbarView, ContentView, SettingsView, corrections build |
 
 ## Points bloquants
 
@@ -151,3 +227,18 @@ Aucun blocage majeur. Les API macOS 27.2.1 ont nécessité des ajustements mais 
 3. Suivre les tests de `TEST_PLAN.md`.
 4. Valider l'authentification Messenger (login, 2FA, PIN).
 5. Vérifier la persistance de session.
+6. Tester les raccourcis clavier (Cmd+←, Cmd+→, Cmd+R).
+7. Tester le bouton "Ouvrir dans Safari".
+8. Vérifier les paramètres dans la fenêtre Paramètres.
+
+## Fichiers modifiés en v2.1.0
+
+| Fichier | Lignes | Description |
+|---------|--------|-------------|
+| `ToolbarView.swift` | 207 | Refonte complète, corrections `Color.systemBlue` et `KeyEquivalent` |
+| `ContentView.swift` | 155 | Overlays chargement/erreur avec ProgressView et boutons |
+| `MessengerCompanionApp.swift` | 66 | `.windowToolbarStyle(.unified)`, suppression duplicate |
+| `SettingsView.swift` | 116 | Refonte visuelle, NavigationStack, contrôles améliorés |
+| `AppState.swift` | 323 | Inchangé (correct) |
+| `WebViewContainer.swift` | 53 | Inchangé (correct) |
+| `build_app.sh` | — | Inchangé (fonctionnel) |

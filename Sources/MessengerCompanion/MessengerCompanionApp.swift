@@ -19,6 +19,7 @@ struct MessengerCompanionApp: App {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .windowStyle(.hiddenTitleBar)
+        .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(replacing: .appInfo) {
                 Button("À propos de Messenger Companion") {
