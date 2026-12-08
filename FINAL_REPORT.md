@@ -1,16 +1,18 @@
-# Rapport Final — Messenger Companion v2.1.0
+# Rapport Final — Messenger Companion v2.2.0
 
 ## Informations Générales
 
 | Champ | Valeur |
 |-------|--------|
 | **Nom** | Messenger Companion |
-| **Version** | 2.1.0 |
+| **Version** | 2.2.0 |
 | **Plateforme** | macOS 14+ (Apple Silicon uniquement) |
 | **Langage** | Swift 6 |
 | **Technologies** | SwiftUI, AppKit, WebKit, Swift Package Manager |
 | **Bundle** | `/Users/lyndon/Documents/Projets/Messenger Companion/Messenger Companion.app` |
-| **Date de livraison** | 2026-12-07 |
+| **Date de livraison** | 2026-12-08 |
+| **Commit** | `db73192` |
+| **Tag** | `v2.2.0` |
 
 ## Instructions de Lancement
 
@@ -71,13 +73,18 @@ cp -R "/Users/lyndon/Documents/Projets/Messenger Companion/Messenger Companion.a
 | Test | Statut | Notes |
 |------|--------|-------|
 | Compilation `swift build -c release` | ✅ Réussi | Exit code 0, 3 warnings préexistants |
-| Build du bundle `.app` | ✅ Réussi | Structure valide, exécutable arm64 |
-| Lancement de l'application | ✅ Réussi | Processus WebKit actifs |
+| Build du bundle `.app` | ✅ Réussi | Structure valide, exécutable arm64 716128 octets |
+| Lancement de l'application | ✅ Réussi | PID 10345, processus WebKit actifs |
+| Terminaison propre | ✅ Réussi | `pkill` exit clean |
+| Binaire ARM64 | ✅ Vérifié | Mach-O 64-bit executable arm64 |
+| Info.plist version | ✅ Vérifié | 2.2.0 |
 | Chargement de messenger.com | ⏳ À valider | Nécessite connexion réseau et compte |
 | Authentification Meta | ⏳ À valider | Manuel (login, 2FA, PIN) |
 | Persistance de session | ⏳ À valider | Redémarrer l'application |
 | Navigation retour/suivant | ⏳ À valider | Tester dans Messenger |
 | Bouton "Ouvrir dans Safari" | ⏳ À valider | Tester fallback |
+| Bouton 2FA « J'ai confirmé » | ⏳ À valider | Recharger WKWebView |
+| Cycle de vie fenêtres | ⏳ À valider | Bouton rouge (cacher), bouton jaune (minimiser), Dock |
 | Fenêtre Paramètres | ✅ Structure validée | UI fonctionnelle, à tester manuellement |
 | Raccourcis clavier | ⏳ À valider | Cmd+←, Cmd+→, Cmd+R, Cmd+Shift+D |
 | Mode sombre/clair | ⏳ À valider | Respect des apparences système |
@@ -174,6 +181,28 @@ Messenger Companion/
 | `ContentView.swift` | Overlays chargement/erreur avec ProgressView et boutons |
 | `MessengerCompanionApp.swift` | `.windowToolbarStyle(.unified)`, suppression duplicate |
 | `SettingsView.swift` | Refonte visuelle, NavigationStack, contrôles améliorés |
+
+## Version 2.2.0 — Changements
+
+| Fichier | Modification |
+|---------|-------------|
+| `AppState.swift` | Migration complète `Logger` → `os_log()`, `self.messengerURL` explicite dans closures |
+| `MessengerCompanionApp.swift` | Migration `appLog.info()` → `os_log(.info, log: appLog, ...)`, cycle de vie fenêtres |
+| `ContentView.swift` | Banner 2FA « J'ai confirmé sur Facebook — Continuer », `WKUIDelegate` |
+| `ToolbarView.swift` | Bouton Actualiser fonctionnel, `WKWebView.reload()` |
+| `DEVELOPMENT_LOG.md` | Session 18 documentée |
+| `RESUME_SESSION.md` | Mis à jour v2.2.0 |
+
+**Corrections compilation :**
+- `Logger` → `os_log` dans tous les fichiers (Swift 6 API correcte)
+- Closures `AppState.swift` : `messengerURL` → `self.messengerURL`
+- `MessengerCompanionApp.swift` : 2 occurrences `appLog.info()` corrigées
+
+**Résultats :**
+- `swift build -c release` : exit code 0
+- Binary : Mach-O 64-bit arm64, 716128 octets
+- Lancement : PID 10345, processus WebKit actifs
+- Terminaison : `pkill` clean
 
 ## Git
 

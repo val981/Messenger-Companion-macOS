@@ -276,27 +276,46 @@ Vérification de l'état Git et du bundle compilé.
    - Accessible pendant chargement
    - Cmd+R dans toolbar
 
-### Compilation
-- `swift build -c release` : exit code 0
-- Bundle `Messenger Companion.app` : arm64, Info.plist 2.2.0
+### Compilation Session 18 (v2.2.0)
+- `swift build -c release` : **exit code 0** — Build complet réussi
+- Binary : **Mach-O 64-bit executable arm64**, 716128 octets
+- Bundle : `Messenger Companion.app` — Info.plist version 2.2.0
+- Lancement : **PID 10345** observé, processus WebKit actifs
+- Terminaison : `pkill` réussi, exit clean
+
+### Corrections v2.2.0 implémentées
+1. **Migration complète OSLog** : `Logger` → `os_log(.info, log: appLog, "...")` dans tous les fichiers
+2. **`self.messengerURL` explicite** dans closures `AppState.swift`
+3. **`os_log(.info, log: appLog, "...")`** dans `MessengerCompanionApp.swift` (2 occurrences)
+4. **Cycle de vie des fenêtres** : `NSWindowDelegate`, `applicationShouldHandleReopen`, `windowWillClose`
+5. **Bouton 2FA** : banner « J'ai confirmé sur Facebook — Continuer »
+6. **Gestion WKUIDelegate** : `window.open`, `target=_blank`
 
 ### Tests manuels restant à effectuer
-- Connexion Messenger
-- Confirmation 2FA + bouton « J'ai confirmé »
-- Fermeture bouton rouge → réouverture Dock
+- Connexion Messenger (login, mot de passe)
+- Double authentification (notification Facebook)
+- Bouton « J'ai confirmé sur Facebook — Continuer »
+- Fermeture bouton rouge → réouverture depuis le Dock
 - Minimisation (bouton jaune) → restauration
 - Cmd+Q → relancement → persistance session
+- Validation PIN Messenger à 6 chiffres
 
 ---
 
-## Commit Git à Créer (avant validation manuelle)
+## État Git Actuel
 
-```bash
-cd "/Users/lyndon/Documents/Projets/Messenger Companion"
-git add -A
-git commit -m "v2.1.0 — Refonte graphique, corrections build, documentation complète"
-git tag v2.1.0
-```
+**Branch :** `main`
+**Dernier commit :** `db73192 v2.2.0 — Correction compilation Swift 6: migration OSLog complète, self. explicite dans closures`
+**Tag :** `v2.2.0` → `db73192`
+**Commit précédent :** `3e36bb0 v2.1.0`
+
+**Fichiers modifiés dans v2.2.0 :**
+- `AppState.swift` — migration OSLog, `self.` dans closures
+- `MessengerCompanionApp.swift` — migration OSLog
+- `ContentView.swift` — banner 2FA
+- `ToolbarView.swift` — bouton Actualiser
+- `DEVELOPMENT_LOG.md` — Session 18
+- `RESUME_SESSION.md` — mise à jour
 
 **Ne pas push vers un dépôt distant.**
 
