@@ -15,12 +15,14 @@ struct ToolbarView: View {
     let isLoading: Bool
     let isMessengerLoaded: Bool
     let currentURL: String
+    let showConfirm2FAButton: Bool
 
     let onGoBack: () -> Void
     let onGoForward: () -> Void
     let onRefresh: () -> Void
     let onOpenInSafari: () -> Void
     let onOpenSettings: () -> Void
+    let onConfirm2FA: () -> Void
 
     var body: some View {
         HStack(spacing: 0) {
@@ -42,7 +44,7 @@ struct ToolbarView: View {
 
                 navButton(
                     systemImage: "arrow.clockwise",
-                    isActive: !isLoading,
+                    isActive: true,
                     action: onRefresh,
                     shortcutKey: "r"
                 )
@@ -95,6 +97,11 @@ struct ToolbarView: View {
                     action: onOpenSettings,
                     tooltip: "Paramètres"
                 )
+
+                // Bouton de confirmation 2FA (visible uniquement quand nécessaire)
+                if showConfirm2FAButton {
+                    confirm2FABtn
+                }
             }
         }
         .frame(height: 40)
@@ -179,6 +186,34 @@ struct ToolbarView: View {
         )
         .help(tooltip)
     }
+
+    // MARK: - 2FA confirmation button (prominent, always visible when shown)
+
+    private var confirm2FABtn: some View {
+        Button(action: onConfirm2FA) {
+            HStack(spacing: 4) {
+                Image(systemName: "checkmark.circle.badge.shield.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white)
+
+                Text("Continuer")
+                    .font(.system(size: 12, weight: .medium, design: .default))
+                    .foregroundStyle(.white)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+        }
+        .buttonStyle(.plain)
+        .background(
+            LinearGradient(
+                colors: [.blue, Color.blue.opacity(0.85)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .cornerRadius(6)
+        )
+        .help("J'ai confirmé la connexion sur Facebook — Recharger Messenger")
+    }
 }
 
 // MARK: - Preview
@@ -196,7 +231,9 @@ struct ToolbarView: View {
             onGoForward: {},
             onRefresh: {},
             onOpenInSafari: {},
-            onOpenSettings: {}
+            onOpenSettings: {},
+            showConfirm2FAButton: false,
+            onConfirm2FA: {}
         )
 
         Rectangle()

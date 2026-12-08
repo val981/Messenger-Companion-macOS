@@ -251,6 +251,44 @@ Vérification de l'état Git et du bundle compilé.
 
 ---
 
+## v2.2.0 — Corrections 2FA, cycle de vie des fenêtres
+
+### Fonctionnalités implémentées
+
+1. **Bouton « J'ai confirmé sur Facebook — Continuer »**
+   - Banner 44px en haut de la fenêtre
+   - Appelle `viewModel.confirm2FA()` → `webView.reload()`
+   - Conserve URL courante, cookies, session
+
+2. **Cycle de vie des fenêtres macOS**
+   - `windowWillClose` : cache fenêtre (bouton rouge)
+   - `applicationShouldHandleReopen` : restaure depuis le Dock
+   - `applicationShouldTerminate` : gestion Cmd+Q
+   - `NSApplicationDelegateAdaptor(AppDelegate.self)`
+
+3. **Gestion des fenêtres d'authentification**
+   - `WKUIDelegate` implémenté
+   - `window.open` et `target=_blank` gérés
+   - Flux d'authentification restent dans le même WebView
+
+4. **Bouton Actualiser**
+   - `WKWebView.reload()` toujours fonctionnel
+   - Accessible pendant chargement
+   - Cmd+R dans toolbar
+
+### Compilation
+- `swift build -c release` : exit code 0
+- Bundle `Messenger Companion.app` : arm64, Info.plist 2.2.0
+
+### Tests manuels restant à effectuer
+- Connexion Messenger
+- Confirmation 2FA + bouton « J'ai confirmé »
+- Fermeture bouton rouge → réouverture Dock
+- Minimisation (bouton jaune) → restauration
+- Cmd+Q → relancement → persistance session
+
+---
+
 ## Commit Git à Créer (avant validation manuelle)
 
 ```bash

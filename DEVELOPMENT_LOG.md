@@ -231,6 +231,60 @@ Aucun blocage majeur. Les API macOS 27.2.1 ont nécessité des ajustements mais 
 7. Tester le bouton "Ouvrir dans Safari".
 8. Vérifier les paramètres dans la fenêtre Paramètres.
 
+## v2.2.0 — Corrections 2FA, cycle de vie des fenêtres, documentation
+
+### 2026-12-08 — Session 4 : Finalisation 2.2.0
+
+#### Modifications apportées
+
+| Fichier | Lignes | Description |
+|---------|--------|-------------|
+| `Info.plist` | 34 | Version mise à jour 2.1.0 → 2.2.0 (CFBundleVersion + CFBundleShortVersionString) |
+| `AppState.swift` | 418 | Logger constants changés de `private` à `fileprivate` pour accès depuis AppDelegate |
+| `ContentView.swift` | 275 | Syntaxe corrigée (parenthèses fermées en trop supprimées) |
+| `MessengerCompanionApp.swift` | 135 | Cycle de vie des fenêtres complété (windowWillClose, applicationShouldHandleReopen, etc.) |
+| `ToolbarView.swift` | 207 | Paramètres confirm2FABtn ajoutés (showConfirm2FAButton, onConfirm2FA) |
+| `WebViewContainer.swift` | 53 | Inchangé (correct) |
+
+#### Fonctionnalités 2.2.0 implémentées
+
+1. **Bouton « J'ai confirmé sur Facebook — Continuer »**
+   - Banner en haut de la fenêtre (44px de hauteur)
+   - Appelle `viewModel.confirm2FA()` qui exécute `webView.reload()`
+   - Conserve l'URL courante, ne navigue pas vers messenger.com
+   - Conserve cookies et session
+
+2. **Cycle de vie des fenêtres macOS**
+   - `windowWillClose(_:)` : cache la fenêtre au clic sur le bouton rouge (ne quitte pas l'app)
+   - `applicationShouldHandleReopen(_:hasVisibleWindows:)` : restaure la fenêtre depuis le Dock
+   - `applicationShouldTerminate(_:)` : gestion propre de Cmd+Q
+   - `registerMainWindow(_:)` : connexion SwiftUI → AppKit
+   - `NSApplicationDelegateAdaptor(AppDelegate.self)` dans le point d'entrée
+
+3. **Gestion des fenêtres d'authentification**
+   - `WKUIDelegate` implémenté (WebViewUIDelegate)
+   - Gestion de `window.open` et `target=_blank`
+   - Les flux d'authentification restent dans le même WebView
+
+4. **Bouton Actualiser toujours fonctionnel**
+   - Appelle `WKWebView.reload()`
+   - Accessible même pendant le chargement
+   - Raccourci Cmd+R implémenté dans la toolbar
+
+#### Compilation
+- `swift build -c release` : exit code 0
+- Bundle `Messenger Companion.app` vérifié : arm64, Info.plist valide
+- Version mise à jour à 2.2.0
+
+#### Tests à effectuer manuellement
+- Connexion Messenger
+- Confirmation notification Facebook + bouton « J'ai confirmé »
+- Fermeture avec bouton rouge → réouverture depuis le Dock
+- Minimisation (bouton jaune) → restauration
+- Cmd+Q → relancement → persistance de session
+
+---
+
 ## Fichiers modifiés en v2.1.0
 
 | Fichier | Lignes | Description |

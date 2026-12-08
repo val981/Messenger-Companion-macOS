@@ -13,8 +13,10 @@ import os.log
 
 // MARK: - Logger
 
-private let appLog = OSLog(subsystem: "com.user.messengercompanion", category: "MessengerCompanion")
-private let webLog = OSLog(subsystem: "com.user.messengercompanion", category: "WebKit")
+import os
+
+public let appLog = OSLog(subsystem: "com.user.messengercompanion", category: "MessengerCompanion")
+public let webLog = OSLog(subsystem: "com.user.messengercompanion", category: "WebKit")
 
 // MARK: - WebViewUIDelegate
 
@@ -33,18 +35,24 @@ final class WebViewUIDelegate: NSObject, WKUIDelegate {
             return nil
         }
 
-        appState?.log(.info, webLog, "window.open demandé pour \(url.absoluteString)")
+        os_log(.info, log: webLog, "window.open demandé pour \(url.absoluteString)")
 
-        // Si c'est une navigation vers messenger.com, la traiter dans le même WebView
+        // Charger dans le même WebView les domaines Messenger et Meta (authentification)
         let host = url.host ?? ""
-        if host == "www.messenger.com" || host == "messenger.com" || host.hasSuffix(".messenger.com") {
-            appState?.log(.info, webLog, "Navigation interne via window.open — chargement dans le même WebView")
+        let isMessenger = host == "www.messenger.com" || host == "messenger.com" || host.hasSuffix(".messenger.com")
+        let isMetaAuth = host == "www.facebook.com" || host == "facebook.com" || host.hasSuffix(".facebook.com")
+            || host == "www.instagram.com" || host == "instagram.com" || host.hasSuffix(".instagram.com")
+            || host == "accounts.google.com" || host == "oculus.com" || host.hasSuffix(".oculus.com")
+            || host == "www.meta.com" || host == "meta.com" || host.hasSuffix(".meta.com")
+
+        if isMessenger || isMetaAuth {
+            os_log(.info, log: webLog, "Navigation via window.open — chargement dans le même WebView (\(host))")
             webView.load(URLRequest(url: url))
             return nil
         }
 
-        // Pour les domaines externes, ouvrir dans Safari
-        appState?.log(.info, webLog, "Ouverture externe dans Safari: \(url.absoluteString)")
+        // Pour les autres domaines externes, ouvrir dans Safari
+        os_log(.info, log: webLog, "Ouverture externe dans Safari: \(url.absoluteString)")
         NSWorkspace.shared.open(url)
         return nil
     }
@@ -71,16 +79,20 @@ extension WebViewNavigationDelegate: WKNavigationDelegate {
             return
         }
 
-        appState?.log(.debug, webLog, "decidePolicyFor navigationAction — \(url.absoluteString)")
+        os_log(.debug, log: webLog, "decidePolicyFor navigationAction — \(url.absoluteString)")
 
-        // Autoriser toute la navigation Messenger
+        // Autoriser toute la navigation Messenger et les domaines d'authentification Meta
         let host = url.host ?? ""
         let isMessenger = host == "www.messenger.com" || host == "messenger.com" || host.hasSuffix(".messenger.com")
+        let isMetaAuth = host == "www.facebook.com" || host == "facebook.com" || host.hasSuffix(".facebook.com")
+            || host == "www.instagram.com" || host == "instagram.com" || host.hasSuffix(".instagram.com")
+            || host == "accounts.google.com" || host == "oculus.com" || host.hasSuffix(".oculus.com")
+            || host == "www.meta.com" || host == "meta.com" || host.hasSuffix(".meta.com")
 
         // Gestion des liens externes (check stored property, not UserDefaults here)
-        if !isMessenger, url.scheme == "http" || url.scheme == "https" {
+        if !isMessenger && !isMetaAuth, url.scheme == "http" || url.scheme == "https" {
             if appState?.openExternalLinksInSafari == true {
-                appState?.log(.info, webLog, "Liens externes ouverts dans Safari: \(url.absoluteString)")
+                os_log(.info, log: webLog, "Liens externes ouverts dans Safari: \(url.absoluteString)")
                 NSWorkspace.shared.open(url)
                 decisionHandler(.cancel)
                 return
@@ -92,20 +104,9 @@ extension WebViewNavigationDelegate: WKNavigationDelegate {
 
     @MainActor
     func webView(_ webView: WKWebView,
-                 decidePolicyFor navigationResponse: WKNavigationResponse,
-                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-        if navigationResponse.canShowMIMEType == false {
-            decisionHandler(.cancel)
-        } else {
-            decisionHandler(.allow)
-        }
-    }
-
-    @MainActor
-    func webView(_ webView: WKWebView,
                  didStartProvisionalNavigation navigation: WKNavigation!,
                  withError error: Error?) {
-        appState?.log(.info, webLog, "didStartProvisionalNavigation — \(webView.url?.absoluteString ?? "inconnu")")
+        os_log(.info, log: webLog, "didStartProvisionalNavigation — \(webView.url?.absoluteString ?? "inconnu")")
         appState?.isLoading = true
         appState?.resetError()
         appState?.resetLoadingTimeout()
@@ -115,14 +116,14 @@ extension WebViewNavigationDelegate: WKNavigationDelegate {
     func webView(_ webView: WKWebView,
                  didCommit navigation: WKNavigation!,
                  withError error: Error?) {
-        appState?.log(.debug, webLog, "didCommit — \(webView.url?.absoluteString ?? "inconnu")")
+        os_log(.debug, log: webLog, "didCommit — \(webView.url?.absoluteString ?? "inconnu")")
     }
 
     @MainActor
     func webView(_ webView: WKWebView,
                  didFinish navigation: WKNavigation!,
                  withError error: Error?) {
-        appState?.log(.info, webLog, "didFinish — \(webView.url?.absoluteString ?? "inconnu")")
+        os_log(.info, log: webLog, "didFinish — \(webView.url?.absoluteString ?? "inconnu")")
         appState?.isLoading = false
         appState?.loadTimeoutTimer?.invalidate()
         appState?.loadTimeoutTimer = nil
@@ -132,7 +133,9 @@ extension WebViewNavigationDelegate: WKNavigationDelegate {
             let host = url.host ?? ""
             if host == "www.messenger.com" || host == "messenger.com" || host.hasSuffix(".messenger.com") {
                 appState?.isMessengerLoaded = true
-                appState?.log(.info, webLog, "Messenger chargé avec succès: \(url.absoluteString)")
+                appState?.showConfirm2FAButton = false
+                appState?.longLoadWarning = nil
+                os_log(.info, log: webLog, "Messenger chargé avec succès: \(url.absoluteString)")
             } else {
                 appState?.isMessengerLoaded = false
             }
@@ -144,14 +147,14 @@ extension WebViewNavigationDelegate: WKNavigationDelegate {
     func webView(_ webView: WKWebView,
                  didReceiveServerRedirectForProvisionalNavigation navigation: WKNavigation!,
                  withError error: Error?) {
-        appState?.log(.debug, webLog, "didReceiveServerRedirectForProvisionalNavigation — \(webView.url?.absoluteString ?? "inconnu")")
+        os_log(.debug, log: webLog, "didReceiveServerRedirectForProvisionalNavigation — \(webView.url?.absoluteString ?? "inconnu")")
     }
 
     @MainActor
     func webView(_ webView: WKWebView,
                  didFail navigation: WKNavigation!,
                  withError error: Error) {
-        appState?.log(.error, webLog, "didFail — \(error.localizedDescription) (code=\( (error as NSError).code ))")
+        os_log(.error, log: webLog, "didFail — \(error.localizedDescription) (code=\( (error as NSError).code ))")
         appState?.isLoading = false
         appState?.loadTimeoutTimer?.invalidate()
         appState?.loadTimeoutTimer = nil
@@ -162,7 +165,7 @@ extension WebViewNavigationDelegate: WKNavigationDelegate {
     func webView(_ webView: WKWebView,
                  didFailProvisionalNavigation navigation: WKNavigation!,
                  withError error: Error) {
-        appState?.log(.error, webLog, "didFailProvisionalNavigation — \(error.localizedDescription) (code=\( (error as NSError).code ))")
+        os_log(.error, log: webLog, "didFailProvisionalNavigation — \(error.localizedDescription) (code=\( (error as NSError).code ))")
         appState?.isLoading = false
         appState?.loadTimeoutTimer?.invalidate()
         appState?.loadTimeoutTimer = nil
@@ -197,6 +200,17 @@ extension WebViewNavigationDelegate: WKNavigationDelegate {
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         appState?.handleContentProcessTermination()
     }
+
+    @MainActor
+    func webView(_ webView: WKWebView,
+                 decidePolicyFor navigationResponse: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if navigationResponse.canShowMIMEType == false {
+            decisionHandler(.cancel)
+        } else {
+            decisionHandler(.allow)
+        }
+    }
 }
 
 // MARK: - AppState
@@ -211,6 +225,8 @@ final class AppState: ObservableObject {
     @Published var errorMessage: String?
     @Published var isMessengerLoaded = false
     @Published var loadStartTime: Date?
+    @Published var showConfirm2FAButton = false
+    @Published var longLoadWarning: String?
 
     // Stock property to avoid async UserDefaults access in synchronous delegate methods
     var openExternalLinksInSafari: Bool {
@@ -235,7 +251,7 @@ final class AppState: ObservableObject {
 
     func initialize() {
         resetError()
-        log(.info, appLog, "Application initialisée")
+        os_log(.info, log: appLog, "Application initialisée")
     }
 
     func setWebView(_ webView: WKWebView) {
@@ -248,32 +264,48 @@ final class AppState: ObservableObject {
         // Activer les préférences développeur
         webView.configuration.preferences.setValue(true, forKey: "developerExtrasEnabled")
 
-        log(.info, appLog, "WKWebView configuré avec navigationDelegate et uiDelegate")
+        os_log(.info, log: appLog, "WKWebView configuré avec navigationDelegate et uiDelegate")
     }
 
     func loadMessenger() {
         resetError()
-        log(.info, appLog, "Chargement de \(messengerURL.absoluteString)")
-        webView?.load(URLRequest(url: messengerURL))
+        os_log(.info, log: appLog, "Chargement de \(self.messengerURL.absoluteString)")
+        webView?.load(URLRequest(url: self.messengerURL))
     }
 
     func refresh() {
-        log(.info, appLog, "Actualisation")
+        os_log(.info, log: appLog, "Actualisation")
+        resetError()
+        resetLoadingTimeout()
         webView?.reload()
     }
 
+    func confirm2FA() {
+        os_log(.info, log: appLog, "Utilisateur a confirmé 2FA — rechargement de la page courante")
+        showConfirm2FAButton = false
+        longLoadWarning = nil
+        resetError()
+        resetLoadingTimeout()
+        if let currentURL = webView?.url {
+            os_log(.info, log: appLog, "Rechargement de \(currentURL.absoluteString)")
+            webView?.load(URLRequest(url: currentURL))
+        } else {
+            loadMessenger()
+        }
+    }
+
     func goBack() {
-        log(.debug, appLog, "Navigation arrière")
+        os_log(.debug, log: appLog, "Navigation arrière")
         webView?.goBack()
     }
 
     func goForward() {
-        log(.debug, appLog, "Navigation avant")
+        os_log(.debug, log: appLog, "Navigation avant")
         webView?.goForward()
     }
 
     func openInSafari() {
-        log(.info, appLog, "Ouverture de Messenger dans Safari")
+        os_log(.info, log: appLog, "Ouverture de Messenger dans Safari")
         NSWorkspace.shared.open(messengerURL)
     }
 
@@ -296,13 +328,18 @@ final class AppState: ObservableObject {
 
         // Timer de 30 secondes pour "chargement inhabituellement long"
         loadTimeoutTimer = Timer.scheduledTimer(withTimeInterval: 30.0, repeats: false) { _ in
-            // os_log est thread-safe, pas besoin de MainActor
-            os_log("Chargement inhabituellement long (> 30s)", log: webLog, type: .error)
+            Task { @MainActor in
+                let elapsed = Date().timeIntervalSince(self.loadStartTime ?? Date())
+                let minutes = Int(elapsed) / 60
+                let seconds = Int(elapsed) % 60
+                self.longLoadWarning = "Le chargement de Messenger dure plus de \(minutes) min \(seconds) sec. Si cela persiste, essayez d'ouvrir Messenger dans Safari."
+                os_log("Chargement inhabituellement long (> 30s)", log: webLog, type: .error)
+            }
         }
     }
 
     func handleContentProcessTermination() {
-        log(.error, webLog, "Processus de contenu WebKit terminé — tentative de rechargement")
+        os_log(.error, log: webLog, "Processus de contenu WebKit terminé — tentative de rechargement")
         isLoading = false
         errorMessage = "Le processus Messenger a été interrompu. Rechargement..."
         isMessengerLoaded = false

@@ -22,19 +22,31 @@ struct ContentView: View {
                 isLoading: viewModel.isLoading,
                 isMessengerLoaded: viewModel.isMessengerLoaded,
                 currentURL: viewModel.currentURL?.absoluteString ?? "https://www.messenger.com/",
+                showConfirm2FAButton: viewModel.showConfirm2FAButton,
                 onGoBack: { viewModel.goBack() },
                 onGoForward: { viewModel.goForward() },
                 onRefresh: { viewModel.refresh() },
                 onOpenInSafari: { viewModel.openInSafari() },
-                onOpenSettings: { showSettings = true }
+                onOpenSettings: { showSettings = true },
+                onConfirm2FA: { viewModel.confirm2FA() }
             )
 
             // === Contenu principal : WebView toujours présent ===
             ZStack {
                 WebViewContainer(viewModel: viewModel)
 
+                // Bannière de confirmation 2FA (visible uniquement quand l'utilisateur a confirmé)
+                if viewModel.showConfirm2FAButton {
+                    confirm2FABanner
+                }
+
+                // Avertissement de chargement long (visible après 30s)
+                if let warning = viewModel.longLoadWarning {
+                    longLoadWarningOverlay(message: warning)
+                }
+
                 // Overlay de chargement (visible uniquement pendant le chargement)
-                if viewModel.isLoading && !viewModel.isMessengerLoaded {
+                if viewModel.isLoading && !viewModel.isMessengerLoaded && viewModel.longLoadWarning == nil {
                     loadingOverlay(progress: viewModel.loadProgress)
                 }
 
@@ -52,6 +64,115 @@ struct ContentView: View {
             SettingsView()
                 .frame(width: 520, height: 380)
         }
+    }
+
+    // MARK: - 2FA Confirmation Banner
+
+    private var confirm2FABanner: some View {
+        ZStack {
+            Color(nsColor: .textBackgroundColor).opacity(0.97)
+        }
+        .frame(height: 44)
+        .overlay(
+            Rectangle()
+                .fill(Color(nsColor: .separatorColor))
+                .frame(height: 0.5),
+            alignment: .bottom
+        )
+        .overlay(alignment: .center) {
+            HStack(spacing: 10) {
+                Image(systemName: "checkmark.circle.badge.shield.fill")
+                    .font(.system(size: 14))
+                    .foregroundStyle(.blue)
+
+                Text("J'ai confirmé sur Facebook — Continuer")
+                    .font(.system(size: 13, weight: .regular, design: .default))
+                    .foregroundStyle(.primary)
+
+                Spacer()
+
+                Button(action: { viewModel.confirm2FA() }) {
+                    Text("Recharger")
+                        .font(.system(size: 12, weight: .medium, design: .default))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.plain)
+                .background(
+                    LinearGradient(
+                        colors: [.blue, Color.blue.opacity(0.85)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .cornerRadius(6)
+                )
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+
+    // MARK: - Long Load Warning Overlay
+
+    private func longLoadWarningOverlay(message: String) -> some View {
+        ZStack {
+            Color(nsColor: .textBackgroundColor).opacity(0.95)
+        }
+        .frame(height: 80)
+        .overlay(
+            Rectangle()
+                .fill(Color(nsColor: .separatorColor))
+                .frame(height: 0.5),
+            alignment: .bottom
+        )
+        .overlay(alignment: .center) {
+            VStack(spacing: 10) {
+                Image(systemName: "clock.badge.exclamationmark")
+                    .font(.system(size: 18))
+                    .foregroundStyle(.orange)
+
+                Text(message)
+                    .font(.system(size: 12, weight: .regular, design: .default))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(2)
+                    .padding(.horizontal, 20)
+
+                HStack(spacing: 10) {
+                    Button("Recharger") {
+                        viewModel.refresh()
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.white)
+                    .font(.system(size: 12, weight: .medium, design: .default))
+                    .frame(minWidth: 90)
+                    .padding(.vertical, 6)
+                    .background(
+                        LinearGradient(
+                            colors: [.blue, Color.blue.opacity(0.85)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .cornerRadius(6)
+                    )
+
+                    Button("Ouvrir dans Safari") {
+                        NSWorkspace.shared.open(URL(string: "https://www.messenger.com/")!)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12, weight: .regular, design: .default))
+                    .frame(minWidth: 120)
+                    .padding(.vertical, 6)
+                    .background(
+                        Color(nsColor: .controlBackgroundColor).opacity(0.6)
+                            .cornerRadius(6)
+                    )
+                }
+            }
+            .padding(16)
+        }
+        .transition(.opacity.combined(with: .scale(scale: 0.97)))
     }
 
     // MARK: - Loading overlay
