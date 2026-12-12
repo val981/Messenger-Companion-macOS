@@ -1,2 +1,35 @@
+# macOS
+.DS_Store
+
+# SwiftPM
 .build/
-Messenger Companion.app/
+.swiftpm/
+
+# Generated applications
+*.app/
+
+# Generated distributions
+*.dmg
+*.zip
+
+# Packaging backups
+.backup-*.dmg
+
+# Internal development documents
+RESUME_SESSION.md
+FINAL_REPORT.md
+DEVELOPMENT_LOG.md
+WEBKIT_DIAGNOSTICS.md
+PROJECT_PLAN.md
+TECHNICAL_DECISIONS.md
+TEST_PLAN.md
+SECURITY.md
+ARCHITECTURE.md
+KNOWN_LIMITATIONS.md
+
+# Duplicate README
+README-Messenger-Companion-2.3.1-bilingual.md
+
+# Local backup files
+.gitignore.backup.*
+/dist/**/SHA256SUMS.txt

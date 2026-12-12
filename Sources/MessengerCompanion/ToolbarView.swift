@@ -227,12 +227,12 @@ struct ToolbarView: View {
             isLoading: false,
             isMessengerLoaded: true,
             currentURL: "https://www.messenger.com/",
+            showConfirm2FAButton: false,
             onGoBack: {},
             onGoForward: {},
             onRefresh: {},
             onOpenInSafari: {},
             onOpenSettings: {},
-            showConfirm2FAButton: false,
             onConfirm2FA: {}
         )
 

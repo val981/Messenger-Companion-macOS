@@ -14,7 +14,17 @@ import os
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var mainWindow: NSWindow?
 
-    // MARK: - Window lifecycle
+    // MARK: - Lifecycle
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let nc = NotificationCenter.default
+        nc.addObserver(forName: NSApplication.didHideNotification, object: nil, queue: .main) { _ in
+            os_log(.info, log: appLog, "Application passe en arrière-plan (fenêtre masquée)")
+        }
+        nc.addObserver(forName: NSApplication.didUnhideNotification, object: nil, queue: .main) { _ in
+            os_log(.info, log: appLog, "Application revient au premier plan (fenêtre réaffichée)")
+        }
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         os_log(.info, log: appLog, "Application quittée via Cmd+Q")
@@ -32,7 +42,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 return true
             }
             NSApp.activate(ignoringOtherApps: true)
-            return true
+            // L'application a pris en charge la réouverture : on retourne false pour empêcher le
+            // traitement par défaut d'AppKit (qui peut ouvrir une fenêtre WindowGroup supplémentaire).
+            return false
         }
         return true
     }
@@ -53,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     // MARK: - Internal accessors
 
+    @MainActor
     func registerMainWindow(_ window: NSWindow) {
         mainWindow = window
         window.delegate = self
@@ -65,10 +78,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 struct MessengerCompanionApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var viewModel = AppState()
+    @State private var showAbout = false
 
     var body: some Scene {
         WindowGroup {
-            ContentView(viewModel: viewModel)
+            ContentView(viewModel: viewModel, showAbout: $showAbout)
                 .frame(minWidth: 900, minHeight: 620)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onAppear {
@@ -76,6 +90,9 @@ struct MessengerCompanionApp: App {
                     if let window = NSApp.mainWindow {
                         appDelegate.registerMainWindow(window)
                     }
+                    // Les permissions de notification sont demandées au premier lancement
+                    // (AppState.initialize()), pas seulement lors de l'activation manuelle
+                    // dans les paramètres (SettingsView).
                 }
         }
         .windowStyle(.hiddenTitleBar)
@@ -83,7 +100,7 @@ struct MessengerCompanionApp: App {
         .commands {
             CommandGroup(replacing: .appInfo) {
                 Button("À propos de Messenger Companion") {
-                    NSApp.orderFrontStandardAboutPanel()
+                    showAbout = true
                 }
             }
             CommandGroup(after: .appTermination) {
@@ -124,12 +141,3 @@ struct MessengerCompanionApp: App {
         }
     }
 }
-
-// MARK: - Previews
-
-#if DEBUG
-#Preview {
-    MessengerCompanionApp()
-        .environmentObject(AppState())
-}
-#endif

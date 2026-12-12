@@ -12,6 +12,7 @@ import SwiftUI
 struct ContentView: View {
     @ObservedObject var viewModel: AppState
     @State private var showSettings = false
+    @Binding var showAbout: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -63,6 +64,9 @@ struct ContentView: View {
         .sheet(isPresented: $showSettings) {
             SettingsView()
                 .frame(width: 520, height: 380)
+        }
+        .sheet(isPresented: $showAbout) {
+            AboutWindow()
         }
     }
 
@@ -116,7 +120,7 @@ struct ContentView: View {
 
     private func longLoadWarningOverlay(message: String) -> some View {
         ZStack {
-            Color(nsColor: .textBackgroundColor).opacity(0.95)
+            Color(nsColor: .textBackgroundColor).opacity(0.95).allowsHitTesting(false)
         }
         .frame(height: 80)
         .overlay(
@@ -179,8 +183,8 @@ struct ContentView: View {
 
     private func loadingOverlay(progress: Double) -> some View {
         ZStack {
-            // Fond semi-transparent
-            Color(nsColor: .windowBackgroundColor).opacity(0.92)
+            // Fond semi-transparent — ne capture pas les événements
+            Color(nsColor: .windowBackgroundColor).opacity(0.92).allowsHitTesting(false)
 
             VStack(spacing: 24) {
                 // Progression circulaire
@@ -202,8 +206,8 @@ struct ContentView: View {
 
     private func errorOverlay(message: String) -> some View {
         ZStack {
-            // Fond semi-transparent
-            Color(nsColor: .windowBackgroundColor).opacity(0.95)
+            // Fond semi-transparent — ne capture pas les événements
+            Color(nsColor: .windowBackgroundColor).opacity(0.95).allowsHitTesting(false)
 
             VStack(spacing: 20) {
                 // Icône d'erreur
@@ -271,6 +275,6 @@ struct ContentView: View {
 
 #if DEBUG
 #Preview {
-    ContentView(viewModel: AppState())
+    ContentView(viewModel: AppState(), showAbout: .constant(false))
 }
 #endif
