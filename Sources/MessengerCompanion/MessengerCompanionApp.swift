@@ -13,10 +13,17 @@ import os
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var mainWindow: NSWindow?
+    /// Empêche App Nap de suspendre l'observation des messages en arrière-plan.
+    private var backgroundActivity: NSObjectProtocol?
 
     // MARK: - Lifecycle
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NotificationManager.shared.configure()
+        backgroundActivity = ProcessInfo.processInfo.beginActivity(
+            options: .userInitiatedAllowingIdleSystemSleep,
+            reason: "Réception des nouveaux messages Messenger")
+
         let nc = NotificationCenter.default
         nc.addObserver(forName: NSApplication.didHideNotification, object: nil, queue: .main) { _ in
             os_log(.info, log: appLog, "Application passe en arrière-plan (fenêtre masquée)")
