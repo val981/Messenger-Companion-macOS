@@ -39,6 +39,8 @@ No additional ads. No tracking. No analytics. No independent data collection. Ju
 3. Drag Messenger Companion into Applications.
 4. Launch the app.
 
+<img width="1728" height="1059" alt="image" src="https://github.com/user-attachments/assets/8278a71b-5c97-4301-943d-a6f2ee36cbfd" />
+
 The application is ad-hoc signed and not notarized by Apple. macOS may require manual authorization on first launch.
 
 ## Privacy
