@@ -13,6 +13,10 @@ import UserNotifications
 struct SettingsView: View {
     @AppStorage("clearCookiesOnQuit") private var clearCookiesOnQuit = false
     @AppStorage("openInSafariFallback") private var openInSafariFallback = true
+    @AppStorage(NotificationManager.enabledKey) private var notificationsEnabled = true
+    @AppStorage(NotificationManager.showContentKey) private var showContent = true
+    @AppStorage(NotificationManager.playSoundKey) private var playSound = true
+    @AppStorage(NotificationManager.showBadgeKey) private var showBadge = false
     @State private var isClearing = false
     @State private var notificationStatus: NotificationStatus = .notRequested
     @State private var isRequestingPermissions = false
@@ -67,22 +71,14 @@ struct SettingsView: View {
                 // === Section Notifications ===
                 Section {
                     // Toggle principal d'activation des notifications
-                    Toggle(
-                        isOn: Binding(
-                            get: { NotificationManager.shared.isEnabled },
-                            set: { newValue in
-                                NotificationManager.shared.isEnabled = newValue
-                                if newValue && !NotificationManager.shared.hasRequestedPermissions {
-                                    requestNotificationPermissions()
-                                }
-                            }
-                        ),
-                        label: {
-                            Label("Activer les notifications", systemImage: "bell")
-                                .font(.body)
-                        }
-                    )
+                    Toggle(isOn: $notificationsEnabled) {
+                        Label("Activer les notifications", systemImage: "bell")
+                            .font(.body)
+                    }
                     .toggleStyle(.switch)
+                    .onChange(of: notificationsEnabled) { _, enabled in
+                        if enabled { requestNotificationPermissions() }
+                    }
 
                     // Indicateur de statut
                     if isRequestingPermissions {
@@ -106,11 +102,25 @@ struct SettingsView: View {
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                         .padding(.top, 4)
+
+                        #if DEBUG
+                        Button("Tester le pont JavaScript") {
+                            NotificationBridge.shared.runBridgeTest()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        #endif
+                    }
+
+                    if let problem = NotificationManager.shared.detectorProblem {
+                        Text("Détection des messages inopérante (\(problem)) : la structure de Messenger a probablement changé.")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
                     }
 
                     // Limitation Web Push
                     if NotificationManager.shared.pushNotificationStatus == .unavailable {
-                        Text("⚠️ Web Push est indisponible dans WKWebView. Les notifications proviennent uniquement de l'intégration native macOS. Pour les notifications Web Push officielles de Messenger, utilisez Safari.")
+                        Text("Les notifications fonctionnent tant que l'application est ouverte (même masquée ou réduite), pas lorsqu'elle est quittée.")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .lineSpacing(2)
@@ -118,40 +128,22 @@ struct SettingsView: View {
                     }
 
                     // Sous-toggles
-                    Toggle(
-                        isOn: Binding(
-                            get: { NotificationManager.shared.showContentInNotifications },
-                            set: { NotificationManager.shared.showContentInNotifications = $0 }
-                        ),
-                        label: {
-                            Label("Afficher le contenu des messages", systemImage: "text.bubble")
-                                .font(.body)
-                        }
-                    )
+                    Toggle(isOn: $showContent) {
+                        Label("Afficher le contenu des messages", systemImage: "text.bubble")
+                            .font(.body)
+                    }
                     .toggleStyle(.switch)
 
-                    Toggle(
-                        isOn: Binding(
-                            get: { NotificationManager.shared.playSoundInNotifications },
-                            set: { NotificationManager.shared.playSoundInNotifications = $0 }
-                        ),
-                        label: {
-                            Label("Jouer un son de notification", systemImage: "speaker.wave.3")
-                                .font(.body)
-                        }
-                    )
+                    Toggle(isOn: $playSound) {
+                        Label("Jouer un son de notification", systemImage: "speaker.wave.3")
+                            .font(.body)
+                    }
                     .toggleStyle(.switch)
 
-                    Toggle(
-                        isOn: Binding(
-                            get: { NotificationManager.shared.showBadgeInDock },
-                            set: { NotificationManager.shared.showBadgeInDock = $0 }
-                        ),
-                        label: {
-                            Label("Afficher le badge du Dock", systemImage: "badge")
-                                .font(.body)
-                        }
-                    )
+                    Toggle(isOn: $showBadge) {
+                        Label("Afficher le badge du Dock", systemImage: "badge")
+                            .font(.body)
+                    }
                     .toggleStyle(.switch)
                 } header: {
                     Text("Notifications")
@@ -246,7 +238,7 @@ struct SettingsView: View {
         NotificationManager.shared.requestPermissions()
 
         // Poller le statut jusqu'à ce que la demande soit traitée
-        Task {
+        Task { @MainActor in
             for _ in 0..<30 { // Max 3 secondes
                 try? await Task.sleep(for: .milliseconds(100))
                 if Task.isCancelled { break }
