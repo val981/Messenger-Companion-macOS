@@ -7,6 +7,7 @@ Messenger Companion is a native macOS alternative to Meta's discontinued Messeng
 The idea is simple: bring Messenger back to the Mac as a dedicated, lightweight desktop app.
 
 No additional ads. No tracking. No analytics. No independent data collection. Just Messenger.
+And no Electron ! It's made with Wekbit.
 
 ## Features
 
@@ -17,7 +18,7 @@ No additional ads. No tracking. No analytics. No independent data collection. Ju
 - Voice messages
 - External links open in your browser
 - Dedicated settings and About window
-
+- Choose language , but Messenger itself will display in your account language 
 ## Requirements
 
 - macOS 15 Sequoia or later
@@ -31,6 +32,11 @@ No additional ads. No tracking. No analytics. No independent data collection. Ju
 - Voice message playback may stop before the end.
 - Video calls are not supported.
 - Compatibility with macOS Sequoia 15 has not yet been verified on physical hardware. Feedback is welcome.
+
+- <img width="1728" height="1062" alt="image" src="https://github.com/user-attachments/assets/e25311a8-034f-4acb-a6a9-12c68e0f91f1" />
+  <img width="534" height="497" alt="image" src="https://github.com/user-attachments/assets/04df0d04-44eb-4bf2-bde0-766689a84c1a" />
+  <img width="517" height="486" alt="image" src="https://github.com/user-attachments/assets/33194e4c-cabb-4af4-aa67-81c852e1ae7e" />
+
 
 ## Installation
 
