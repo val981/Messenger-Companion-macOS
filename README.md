@@ -16,6 +16,7 @@ And no Electron ! It's made with Wekbit.
 - Send and receive messages, photos and documents
 - Native macOS notifications
 - Voice messages
+- Notification badge in MacOS dock
 - External links open in your browser
 - Dedicated settings and About window
 - Choose language , but Messenger itself will display in your account language 
@@ -25,17 +26,27 @@ And no Electron ! It's made with Wekbit.
 - Apple Silicon only (arm64)
 - Intel Macs are not supported
 
+## Some Screenshots
+
+ Login Page
+<img width="1728" height="1060" alt="image" src="https://github.com/user-attachments/assets/ba43ff16-d534-4a06-b4fd-52ed482e3bff" />
+Messenger homepage
+<img width="1728" height="1056" alt="image" src="https://github.com/user-attachments/assets/77195a8e-c3fe-4328-ad85-48eda3527a7d" />
+Settings
+<img width="518" height="387" alt="image" src="https://github.com/user-attachments/assets/7114b6e7-40cf-40ea-afd4-438727260463" />
+<img width="519" height="472" alt="image" src="https://github.com/user-attachments/assets/37d7302e-57b7-43f3-b458-cf9656c7d3a1" />
+Add a file to message
+<img width="1728" height="1057" alt="image" src="https://github.com/user-attachments/assets/44d356a1-c310-4226-9afe-af0b0369b2fd" />
+
+
+
 ## Known issues
 
 - Right-click downloads are currently not working.
 - Conversations may occasionally get stuck loading.
-- Voice message playback may stop before the end.
+- Voice message playback may stop before the end (Webkit issue, same on Safari)
 - Video calls are not supported.
 - Compatibility with macOS Sequoia 15 has not yet been verified on physical hardware. Feedback is welcome.
-
-- <img width="1728" height="1062" alt="image" src="https://github.com/user-attachments/assets/e25311a8-034f-4acb-a6a9-12c68e0f91f1" />
-  <img width="534" height="497" alt="image" src="https://github.com/user-attachments/assets/04df0d04-44eb-4bf2-bde0-766689a84c1a" />
-  <img width="517" height="486" alt="image" src="https://github.com/user-attachments/assets/33194e4c-cabb-4af4-aa67-81c852e1ae7e" />
 
 
 ## Installation
@@ -44,9 +55,6 @@ And no Electron ! It's made with Wekbit.
 2. Open the DMG.
 3. Drag Messenger Companion into Applications.
 4. Launch the app.
-
-<img width="1728" height="1059" alt="image" src="https://github.com/user-attachments/assets/0ef8ad15-7815-44a0-a22a-57d6c35f2253" />
-
 
 The application is ad-hoc signed and not notarized by Apple. macOS may require manual authorization on first launch.
 
