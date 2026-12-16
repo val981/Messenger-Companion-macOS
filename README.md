@@ -33,8 +33,9 @@ And no Electron ! It's made with Wekbit.
 Messenger homepage
 <img width="1728" height="1056" alt="image" src="https://github.com/user-attachments/assets/77195a8e-c3fe-4328-ad85-48eda3527a7d" />
 Settings
-<img width="518" height="387" alt="image" src="https://github.com/user-attachments/assets/7114b6e7-40cf-40ea-afd4-438727260463" />
-<img width="519" height="472" alt="image" src="https://github.com/user-attachments/assets/37d7302e-57b7-43f3-b458-cf9656c7d3a1" />
+
+<img width="518" height="387" alt="image" src="https://github.com/user-attachments/assets/7114b6e7-40cf-40ea-afd4-438727260463" /> <img width="519" height="472" alt="image" src="https://github.com/user-attachments/assets/37d7302e-57b7-43f3-b458-cf9656c7d3a1" />
+
 Add a file to message
 <img width="1728" height="1057" alt="image" src="https://github.com/user-attachments/assets/44d356a1-c310-4226-9afe-af0b0369b2fd" />
 
