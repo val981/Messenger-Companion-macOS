@@ -70,6 +70,28 @@ final class WebViewUIDelegate: NSObject, WKUIDelegate {
 
 }
 
+// MARK: - Sélecteur de fichiers (pièces jointes)
+//
+// Sans cette méthode, WebKit n'affiche aucun sélecteur : le clic sur l'icône « pièce jointe » ne fait rien.
+extension WebViewUIDelegate {
+    @MainActor
+    func webView(_ webView: WKWebView,
+                 runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = parameters.allowsDirectories
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.canCreateDirectories = false
+        panel.prompt = tr("Joindre", "Attach")
+        NSApp.activate(ignoringOtherApps: true)
+        let chosen = panel.runModal() == .OK
+        Diag.event(webContentLog, "openPanel", "chosen=\(chosen ? 1 : 0) count=\(chosen ? panel.urls.count : 0)")
+        completionHandler(chosen ? panel.urls : nil)   // nil = annulation ; appelé exactement une fois
+    }
+}
+
 // MARK: - Media Capture Permission (WKUIDelegate extension)
 extension WebViewUIDelegate {
     @MainActor
@@ -80,7 +102,7 @@ extension WebViewUIDelegate {
                  decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         let isHTTPS = origin.protocol == "https"
         let host = origin.host
-        let isMessenger = host == "www.messenger.com" || host == "messenger.com" || host.hasSuffix(".messenger.com")
+        let isMessenger = MessagePayload.isTrustedHost(host)
 
         if isHTTPS && isMessenger {
             if type == .microphone {
@@ -262,8 +284,7 @@ extension WebViewNavigationDelegate {
 
         if let url = webView.url {
             appState.currentURL = url
-            let host = url.host ?? ""
-            if host == "www.messenger.com" || host == "messenger.com" || host.hasSuffix(".messenger.com") {
+            if MessengerURLs.isMessenger(url) {
                 appState.isMessengerLoaded = true
                 appState.longLoadWarning = nil
             } else {
@@ -328,12 +349,12 @@ extension WebViewNavigationDelegate {
         let errorDesc = error.localizedDescription
         if provisional {
             if ns.code == NSURLErrorNotConnectedToInternet || ns.code == NSURLErrorTimedOut {
-                appState.setError("Impossible de se connecter à Messenger. Vérifiez votre connexion réseau.")
+                appState.setError(tr("Impossible de se connecter à Messenger. Vérifiez votre connexion réseau.", "Unable to connect to Messenger. Check your network connection."))
             } else {
-                appState.setError("Échec de la navigation: \(errorDesc)")
+                appState.setError(tr("Échec de la navigation: \(errorDesc)", "Navigation failed: \(errorDesc)"))
             }
         } else {
-            appState.setError("Erreur de chargement: \(errorDesc)")
+            appState.setError(tr("Erreur de chargement: \(errorDesc)", "Loading error: \(errorDesc)"))
         }
         Diag.event(navigationLog, event,
                    "\(ctx(webView)) nav=\(Diag.id(navigation)) domain=\(ns.domain) code=\(ns.code) cancelled=0 superseded=0 action=errorShown before=[\(before)] after=[\(appState.stateSummary())]",
@@ -401,7 +422,7 @@ final class AppState: ObservableObject {
         LinkRouting.openLinksInSafariPreference()
     }
 
-    let messengerURL = URL(string: "https://www.messenger.com/")!
+    let messengerURL = MessengerURLs.home
 
     private var webView: WKWebView?
     private let navigationDelegate = WebViewNavigationDelegate()
@@ -524,12 +545,33 @@ final class AppState: ObservableObject {
 
     func loadMessenger() {
         resetError()
-        if webView != nil {
-            os_log(.info, log: recoveryLog, "Rechargement via reload()")
-            webView?.reload()
+        if let webView {
+            if webView.url == nil {
+                os_log(.info, log: recoveryLog, "Aucune page chargée : nouveau chargement de la messagerie")
+                webView.load(URLRequest(url: MessengerURLs.start))
+            } else {
+                os_log(.info, log: recoveryLog, "Rechargement via reload()")
+                webView.reload()
+            }
         } else {
             os_log(.info, log: lifecycleLog, "Aucun WebView — le chargement initial sera déclenché par la création du WebView")
         }
+    }
+
+    /// Retour à la messagerie depuis n'importe quelle page (fil, page d'erreur de Meta…).
+    func goToMessages() {
+        os_log(.info, log: navigationLog, "Retour à la messagerie")
+        resetError()
+        resetLoadingTimeout()
+        webView?.load(URLRequest(url: MessengerURLs.start))
+    }
+
+    /// Ouvre, dans la fenêtre principale, le réglage de langue du compte Facebook.
+    func openAccountLanguageSettings() {
+        resetError()
+        resetLoadingTimeout()
+        webView?.window?.makeKeyAndOrderFront(nil)
+        webView?.load(URLRequest(url: MessengerURLs.languageSettings))
     }
 
     func refresh() {
@@ -559,7 +601,7 @@ final class AppState: ObservableObject {
             if isValidationURL {
                 // Naviguer vers /messages/ au lieu de recharger la page bloquée
                 os_log(.info, log: navigationLog, "URL de validation détectée — navigation vers /messages/")
-                webView?.load(URLRequest(url: URL(string: "https://www.messenger.com/messages/")!))
+                webView?.load(URLRequest(url: MessengerURLs.start))
             } else {
                 // Page normale : simple rechargement
                 os_log(.info, log: navigationLog, "Rechargement de %@", currentURL.host ?? "inconnu")
@@ -616,7 +658,7 @@ final class AppState: ObservableObject {
                 let elapsed = Date().timeIntervalSince(self.loadStartTime ?? Date())
                 let minutes = Int(elapsed) / 60
                 let seconds = Int(elapsed) % 60
-                self.longLoadWarning = "Le chargement de Messenger dure plus de \(minutes) min \(seconds) sec. Si cela persiste, essayez d'ouvrir Messenger dans Safari."
+                self.longLoadWarning = tr("Le chargement de Messenger dure plus de \(minutes) min \(seconds) sec. Si cela persiste, essayez d'ouvrir Messenger dans Safari.", "Messenger has been loading for more than \(minutes) min \(seconds) sec. If this persists, try opening Messenger in Safari.")
                 os_log(.error, log: recoveryLog, "Chargement inhabituellement long (> 30s)")
             }
         }

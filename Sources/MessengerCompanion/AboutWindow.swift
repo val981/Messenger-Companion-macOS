@@ -8,17 +8,18 @@
 import SwiftUI
 
 struct AboutWindow: View {
+    @Environment(\.dismiss) private var dismiss
     private let appName: String = "Messenger Companion"
     private let appVersion: String = {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
-            ?? "2.3.1"
+            ?? "2.5.0"
     }()
-    private let appDescription = "Vos conversations Messenger dans une application native pour macOS."
-    private let disclaimer = "Application indépendante, non affiliée à Meta Platforms, Inc."
+    private var appDescription: String { tr("Vos conversations Messenger dans une application native pour macOS.", "Your Messenger conversations in a native macOS app.") }
+    private var disclaimer: String { tr("Application indépendante, non affiliée à Meta Platforms, Inc.", "Independent app, not affiliated with Meta Platforms, Inc.") }
     private let copyright = "Copyright 2026 Messenger Companion"
 
     private var iconImage: NSImage? {
-        NSImage(named: "AppIcon")
+        NSApp.applicationIconImage
     }
 
     var body: some View {
@@ -70,6 +71,9 @@ struct AboutWindow: View {
             Text(copyright)
                 .font(.caption2)
                 .foregroundStyle(.secondary.opacity(0.7))
+
+            Button(tr("Fermer", "Close")) { dismiss() }
+                .keyboardShortcut(.cancelAction)
         }
         .padding(28)
         .frame(width: 340)

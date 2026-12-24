@@ -23,7 +23,6 @@ struct WebViewContainer: NSViewRepresentable {
         // Configuration de base avec stockage persistant par défaut
         let config = WKWebViewConfiguration()
         config.websiteDataStore = WKWebsiteDataStore.default()
-        config.preferences.setValue(true, forKey: "javaScriptEnabled")
 
         // Expérience d'isolation : User-Agent identique à Safari (opt-in)
         let uaMode = UserDefaults.standard.string(forKey: "mc.experiment.userAgent") ?? "default"
@@ -34,10 +33,17 @@ struct WebViewContainer: NSViewRepresentable {
         // Pont du menu contextuel (image / lien sous le curseur) : script en monde isolé, DOM en lecture seule.
         let contextBridge = MessengerWebView.installContextBridge(in: config)
 
+        // Notifications : script d'observation + pont, avant la création du WKWebView.
+        NotificationBridge.install(in: config)
+
+        // Messagerie seule : masque la barre Facebook sur les pages /messages.
+        MessagesOnlyScript.install(in: config)
+
         // Créer le WKWebView avec une frame vide — SwiftUI le dimensionnera.
         // MessengerWebView = WKWebView + menu contextuel « Télécharger l'image / le fichier lié ».
         let webView = MessengerWebView(frame: .zero, configuration: config)
         webView.attach(bridge: contextBridge)
+        NotificationBridge.shared.attach(webView)
 
         // En mode debug, permettre l'inspection via Safari Web Inspector
         #if DEBUG
@@ -51,7 +57,7 @@ struct WebViewContainer: NSViewRepresentable {
         viewModel.setWebView(webView)
 
         // Charger Messenger
-        webView.load(URLRequest(url: URL(string: "https://www.messenger.com/")!))
+        webView.load(URLRequest(url: MessengerURLs.start))
 
         return webView
     }

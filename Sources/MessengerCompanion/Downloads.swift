@@ -124,7 +124,7 @@ final class DownloadCoordinator: NSObject, WKDownloadDelegate {
               ["http", "https", "blob"].contains(scheme) else {
             Diag.event(downloadLog, "download.rejectedScheme",
                        "origin=\(origin) scheme=\(request.url?.scheme ?? "none")", type: .error)
-            presentFailure("Ce type de lien ne peut pas être téléchargé.")
+            presentFailure(tr("Ce type de lien ne peut pas être téléchargé.", "This type of link cannot be downloaded."))
             return
         }
         Diag.event(downloadLog, "download.startRequested",
@@ -196,7 +196,7 @@ final class DownloadCoordinator: NSObject, WKDownloadDelegate {
                    "dl=\(Diag.id(download)) domain=\(ns.domain) code=\(ns.code) cancelled=\(cancelled ? 1 : 0) hadDestination=\(item?.destination != nil ? 1 : 0) active=\(items.count)",
                    type: cancelled ? .info : .error)
         if !cancelled {
-            presentFailure("Le téléchargement a échoué : \(error.localizedDescription)")
+            presentFailure(tr("Le téléchargement a échoué : \(error.localizedDescription)", "The download failed: \(error.localizedDescription)"))
         }
     }
 
@@ -212,10 +212,10 @@ final class DownloadCoordinator: NSObject, WKDownloadDelegate {
     private func askUserForDestination(filename: String) -> URL? {
         NSApp.activate(ignoringOtherApps: true)
         let panel = NSSavePanel()
-        panel.title = "Enregistrer le fichier"
-        panel.prompt = "Enregistrer"
-        panel.message = "Messenger Companion ne peut pas écrire directement dans le dossier Téléchargements "
-            + "(autorisation refusée ou indisponible). Choisissez où enregistrer le fichier."
+        panel.title = tr("Enregistrer le fichier", "Save file")
+        panel.prompt = tr("Enregistrer", "Save")
+        panel.message = tr("Messenger Companion ne peut pas écrire directement dans le dossier Téléchargements (autorisation refusée ou indisponible). Choisissez où enregistrer le fichier.",
+               "Messenger Companion cannot write directly to the Downloads folder (permission denied or unavailable). Choose where to save the file.")
         panel.nameFieldStringValue = filename
         panel.canCreateDirectories = true
         panel.directoryURL = Self.downloadsDirectory()
@@ -236,7 +236,7 @@ final class DownloadCoordinator: NSObject, WKDownloadDelegate {
         NSApp.requestUserAttention(.informationalRequest)
 
         let content = UNMutableNotificationContent()
-        content.title = "Téléchargement terminé"
+        content.title = tr("Téléchargement terminé", "Download complete")
         content.body = destination.lastPathComponent
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request) { _ in }
@@ -245,7 +245,7 @@ final class DownloadCoordinator: NSObject, WKDownloadDelegate {
     func presentFailure(_ message: String) {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Téléchargement impossible"
+        alert.messageText = tr("Téléchargement impossible", "Download failed")
         alert.informativeText = message
         alert.addButton(withTitle: "OK")
         NSApp.activate(ignoringOtherApps: true)
@@ -355,7 +355,7 @@ final class MessengerWebView: WKWebView {
         Diag.event(downloadLog, "contextMenu.action",
                    "kind=\(image ? "image" : "link") hasTarget=\(target != nil ? 1 : 0) scheme=\(target?.scheme ?? "none") host=\(target?.host ?? "none")")
         guard let url = target else {
-            DownloadCoordinator.shared.presentFailure("Impossible de déterminer l'élément à télécharger. Refaites un clic droit sur l'élément.")
+            DownloadCoordinator.shared.presentFailure(tr("Impossible de déterminer l'élément à télécharger. Refaites un clic droit sur l'élément.", "Could not determine which item to download. Right-click the item again."))
             return
         }
         DownloadCoordinator.shared.start(URLRequest(url: url), in: self,

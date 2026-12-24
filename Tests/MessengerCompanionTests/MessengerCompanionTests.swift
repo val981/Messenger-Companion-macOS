@@ -35,8 +35,8 @@ final class AppStateTests: XCTestCase {
 
     func testMessengerURL() {
         let state = AppState()
-        let expected = URL(string: "https://www.messenger.com/")!
+        let expected = URL(string: "https://www.facebook.com/messages/")!
         // The messengerURL is a private property, so we test the behavior indirectly
-        XCTAssertTrue(state.messengerURL.absoluteString.hasPrefix("https://www.messenger.com/"))
+        XCTAssertTrue(state.messengerURL.absoluteString.hasPrefix("https://www.facebook.com/messages/"))
     }
 }

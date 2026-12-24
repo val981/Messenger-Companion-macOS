@@ -41,7 +41,7 @@ final class FacebookApprovalHandler {
         let isApprovalPath = validationPaths.contains { path.contains($0) }
 
         if isApprovalPath {
-            facebookLog.info("URL d'approbation Facebook détectée: \(url.absoluteString)")
+            facebookLog.info("URL d'approbation Facebook détectée (hôte: \(url.host ?? "inconnu", privacy: .public))")
             appState?.showConfirm2FAButton = true
             appState?.isConfirm2FAPending = false
         } else {
