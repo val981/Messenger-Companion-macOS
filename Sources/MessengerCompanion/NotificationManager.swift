@@ -3,8 +3,8 @@
 //  MessengerCompanion
 //
 //  Gestionnaire de notifications natives macOS via UNUserNotificationCenter.
-//  Demande les permissions à l'utilisateur.
-//  Signale honnêtement que Web Push est indisponible dans WKWebView.
+//  Les messages sont détectés dans la page (voir NotificationBridge) : aucune notification
+//  n'est possible quand l'application est quittée (pas de Web Push dans WKWebView).
 //
 
 import UserNotifications
@@ -26,179 +26,162 @@ enum NotificationStatus {
 final class NotificationManager: NSObject {
     static let shared = NotificationManager()
 
-    private let notificationLog = OSLog(subsystem: "com.user.messengercompanion", category: "Notifications")
-    private let userDefaultsKey = "notificationsEnabled"
-    private let permissionsRequestedKey = "notificationsPermissionsRequested"
+    // Nouvelle clé : l'ancienne « notificationsEnabled » recopiait l'autorisation système
+    // et ne reflétait pas un choix de l'utilisateur.
+    nonisolated static let enabledKey = "notificationsUserEnabled"
+    nonisolated static let showContentKey = "notificationsShowContent"
+    nonisolated static let playSoundKey = "notificationsPlaySound"
+    nonisolated static let showBadgeKey = "notificationsShowBadge"
+    private nonisolated static let threadKey = "thread"
 
-    private var status: NotificationStatus = .notRequested
-    public var hasRequestedPermissions = false
+    private nonisolated let notificationLog = OSLog(subsystem: "com.user.messengercompanion", category: "Notifications")
 
-    // MARK: - Init
+    /// Code du dernier problème de détection (affiché dans les réglages).
+    var detectorProblem: String?
+
+    /// Nombre de conversations non lues, indiqué sur l'icône du Dock.
+    private(set) var unreadCount = 0
+
+    func setUnreadCount(_ count: Int) {
+        unreadCount = max(0, min(count, 999))
+        updateBadge()
+    }
+
+    /// Applique (ou retire) le badge selon le réglage ; appelé aussi quand le réglage change.
+    func updateBadge() {
+        let enabled = UserDefaults.standard.bool(forKey: Self.showBadgeKey)
+        NSApp.dockTile.badgeLabel = (enabled && unreadCount > 0) ? String(unreadCount) : nil
+    }
+
+    private var lastDelivered: (key: String, time: TimeInterval)?
 
     override private init() {
-        // Charger les préférences utilisateur
-        let enabled = UserDefaults.standard.bool(forKey: userDefaultsKey)
-        os_log(.debug, log: notificationLog, "Préférences notifications chargées: enabled=%d", enabled ? 1 : 0)
+        super.init()
+        UserDefaults.standard.register(defaults: [
+            Self.enabledKey: true,
+            Self.showContentKey: true,
+            Self.playSoundKey: true,
+            Self.showBadgeKey: true,
+        ])
     }
 
-    // MARK: - Public API
+    // MARK: - Configuration et autorisation
 
-    /// Demande les permissions de notification une fois au lancement.
-    @MainActor
+    /// À appeler dès applicationDidFinishLaunching (nécessaire pour recevoir les clics).
+    func configure() {
+        UNUserNotificationCenter.current().delegate = self
+    }
+
+    /// Ne sollicite le système que si aucune réponse n'a encore été donnée.
     func requestPermissions() {
-        guard !hasRequestedPermissions else { return }
-        hasRequestedPermissions = true
-
-        let center = UNUserNotificationCenter.current()
-        center.delegate = self
-
-        center.requestAuthorization(options: [.alert, .badge, .sound]) { [weak self] granted, error in
-            guard let self = self else { return }
-            DispatchQueue.main.async {
-                if let error = error {
-                    os_log(.error, log: self.notificationLog, "Erreur demande permissions: %{public}s", error.localizedDescription)
-                    self.status = .denied
-                    return
-                }
-
-                self.status = granted ? .granted : .denied
-                UserDefaults.standard.set(self.status != .denied, forKey: self.userDefaultsKey)
-
-                if granted {
-                    os_log(.info, log: self.notificationLog, "Permissions notifications accordées")
-                } else {
-                    os_log(.info, log: self.notificationLog, "Permissions notifications refusées par l'utilisateur")
-                }
+        configure()
+        Task {
+            let status = await Self.authorizationStatus()
+            guard status == .notDetermined else {
+                Diag.event(notificationLog, "authorization.existing", "status=\(status.rawValue)")
+                return
+            }
+            do {
+                let granted = try await Self.requestAuthorization()
+                Diag.event(notificationLog, "authorization.requested", "granted=\(granted ? 1 : 0)")
+            } catch {
+                Diag.event(notificationLog, "authorization.failed",
+                           "code=\((error as NSError).code)", type: .error)
             }
         }
     }
 
-    /// Affiche une notification de test (uniquement si permissions accordées).
-    @MainActor
-    func sendTestNotification() {
-        guard status == .granted else {
-            os_log(.info, log: notificationLog, "Impossible test notification: status=%{public}s", statusDescription)
-            return
-        }
-
-        let request = UNNotificationRequest(
-            identifier: "test-notification",
-            content: createNotificationContent(
-                title: "Messenger Companion",
-                body: "Notifications activées ! Vous recevrez les messages Messenger ici.",
-                badge: nil
-            ),
-            trigger: nil
-        )
-
-        UNUserNotificationCenter.current().add(request) { error in
-            if let error = error {
-                os_log(.error, log: self.notificationLog, "Erreur notification test: %{public}s", error.localizedDescription)
-            } else {
-                os_log(.info, log: self.notificationLog, "Notification test envoyée avec succès")
-            }
-        }
-    }
-
-    /// Retourne le statut actuel des notifications.
     func currentStatus() async -> NotificationStatus {
-        return await withCheckedContinuation { continuation in
-            // Capturer avant le closure Sendable pour éviter les erreurs de capture MainActor
-            let wasRequested = self.hasRequestedPermissions
-            let storedStatus = self.status
-            let center = UNUserNotificationCenter.current()
-            center.getNotificationSettings { settings in
-                var result: NotificationStatus
-                switch settings.authorizationStatus {
-                case .authorized:
-                    result = .granted
-                case .denied:
-                    result = .denied
-                case .notDetermined, .provisional:
-                    if wasRequested {
-                        result = storedStatus
-                    } else {
-                        result = .notRequested
-                    }
-                @unknown default:
-                    result = .notRequested
-                }
-                continuation.resume(returning: result)
-            }
+        switch await Self.authorizationStatus() {
+        case .authorized, .provisional: return .granted
+        case .denied: return .denied
+        case .notDetermined: return .notRequested
+        @unknown default: return .notRequested
         }
     }
 
     /// Statut Web Push pour WKWebView (toujours `.unavailable` sur macOS).
-    var pushNotificationStatus: NotificationStatus {
-        return .unavailable
+    var pushNotificationStatus: NotificationStatus { .unavailable }
+
+    // MARK: - Envoi
+
+    /// Message détecté dans Messenger.
+    func present(_ payload: MessagePayload) {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: Self.enabledKey) else { return }
+
+        // Garde-fou contre un double envoi (rechargement, seconde vue).
+        let key = "\(payload.threadPath ?? payload.sender)\u{1}\(payload.preview)"
+        let now = ProcessInfo.processInfo.systemUptime
+        if let last = lastDelivered, last.key == key, now - last.time < 5 { return }
+        lastDelivered = (key, now)
+
+        deliver(title: payload.sender,
+                subtitle: payload.group,
+                body: defaults.bool(forKey: Self.showContentKey) ? payload.preview : tr("Nouveau message", "New message"),
+                threadPath: payload.threadPath)
     }
 
-    /// Préférence utilisateur : notifications activées.
-    var isEnabled: Bool {
-        get {
-            UserDefaults.standard.bool(forKey: userDefaultsKey)
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: userDefaultsKey)
+    /// Test 1 : notification purement native, sans Messenger.
+    func sendTestNotification() {
+        deliver(title: "Messenger Companion",
+                subtitle: nil,
+                body: tr("Test natif : les notifications macOS fonctionnent.", "Native test: macOS notifications work."),
+                threadPath: nil)
+    }
+
+    /// Test 2 : confirmation que le pont JavaScript -> Swift fonctionne.
+    func sendBridgeTestNotification() {
+        deliver(title: "Messenger Companion",
+                subtitle: nil,
+                body: tr("Test du pont JavaScript → Swift réussi.", "JavaScript → Swift bridge test succeeded."),
+                threadPath: nil)
+    }
+
+    private func deliver(title: String, subtitle: String?, body: String, threadPath: String?) {
+        let sound = UserDefaults.standard.bool(forKey: Self.playSoundKey)
+        Task {
+            let status = await Self.authorizationStatus()
+            guard status == .authorized || status == .provisional else {
+                Diag.event(notificationLog, "notification.notAuthorized", "status=\(status.rawValue)")
+                return
+            }
+            do {
+                try await Self.add(title: title, subtitle: subtitle, body: body,
+                                   threadPath: threadPath, sound: sound)
+                #if DEBUG
+                Diag.event(notificationLog, "notification.added")
+                #endif
+            } catch {
+                Diag.event(notificationLog, "notification.addFailed",
+                           "domain=\((error as NSError).domain) code=\((error as NSError).code)", type: .error)
+            }
         }
     }
 
-    /// Préférence : afficher le contenu des messages dans les notifications.
-    var showContentInNotifications: Bool {
-        get {
-            UserDefaults.standard.bool(forKey: "notificationsShowContent")
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: "notificationsShowContent")
-        }
+    // Appels UserNotifications hors MainActor : aucun objet non Sendable ne change d'isolation.
+
+    private nonisolated static func authorizationStatus() async -> UNAuthorizationStatus {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
     }
 
-    /// Préférence : activer le son des notifications.
-    var playSoundInNotifications: Bool {
-        get {
-            UserDefaults.standard.bool(forKey: "notificationsPlaySound")
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: "notificationsPlaySound")
-        }
+    private nonisolated static func requestAuthorization() async throws -> Bool {
+        try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
     }
 
-    /// Préférence : afficher le badge du Dock.
-    var showBadgeInDock: Bool {
-        get {
-            UserDefaults.standard.bool(forKey: "notificationsShowBadge")
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: "notificationsShowBadge")
-        }
-    }
-
-    // MARK: - Helpers
-
-    private var statusDescription: String {
-        switch status {
-        case .notRequested: return "not_requested"
-        case .granted: return "granted"
-        case .denied: return "denied"
-        case .unavailable: return "unavailable"
-        }
-    }
-
-    private func createNotificationContent(
-        title: String,
-        body: String,
-        badge: Int?
-    ) -> UNMutableNotificationContent {
+    private nonisolated static func add(title: String, subtitle: String?, body: String,
+                                        threadPath: String?, sound: Bool) async throws {
         let content = UNMutableNotificationContent()
         content.title = title
+        if let subtitle { content.subtitle = subtitle }
         content.body = body
-        content.sound = playSoundInNotifications ? .default : nil
-
-        if let badge = badge {
-            content.badge = NSNumber(value: badge)
+        content.sound = sound ? .default : nil
+        if let threadPath {
+            content.threadIdentifier = threadPath
+            content.userInfo = [threadKey: threadPath]
         }
-
-        return content
+        let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+        try await UNUserNotificationCenter.current().add(request)
     }
 }
 
@@ -206,26 +189,23 @@ final class NotificationManager: NSObject {
 
 extension NotificationManager: UNUserNotificationCenterDelegate {
 
+    // `@escaping` est obligatoire : sans lui la méthode ne correspond pas au protocole
+    // et macOS ne l'appelle jamais.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                willPresent notification: UNNotification,
-                                withCompletionHandler completionHandler: (UNNotificationPresentationOptions) -> Void) {
-        // Afficher les notifications même si l'application est au premier plan
-        completionHandler([.banner, .sound, .badge])
+                                            willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                didReceive response: UNNotificationResponse,
-                                withCompletionHandler completionHandler: @escaping () -> Void) {
-        let actionId = response.actionIdentifier
-
-        if actionId == UNNotificationDefaultActionIdentifier {
-            os_log(.info, log: notificationLog, "Utilisateur a cliqué sur une notification")
-            // Ramener l'application au premier plan
-            DispatchQueue.main.async {
-                NSApp.activate(ignoringOtherApps: true)
+                                            didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            let thread = response.notification.request.content.userInfo["thread"] as? String
+            Task { @MainActor in
+                NotificationBridge.shared.openConversation(thread)
             }
         }
-
         completionHandler()
     }
 }

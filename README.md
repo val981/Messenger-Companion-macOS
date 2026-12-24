@@ -7,19 +7,21 @@ Messenger Companion is a native macOS alternative to Meta's discontinued Messeng
 The idea is simple: bring Messenger back to the Mac as a dedicated, lightweight desktop app.
 
 No additional ads. No tracking. No analytics. No independent data collection. Just Messenger.
-And no Electron ! It's made with Wekbit.
+And no Electron ! It's made with WebKit.
 
 ## Features
 
 - Native macOS application
 - Persistent Messenger session
 - Send and receive messages, photos and documents
-- Native macOS notifications
+- Native macOS notifications: sender name, message preview, sound, grouped by conversation
+- Messages only: the Facebook header is hidden on message pages
 - Voice messages
 - Notification badge in MacOS dock
 - External links open in your browser
-- Dedicated settings and About window
-- Choose language , but Messenger itself will display in your account language 
+- Dedicated settings window (⌘,) with General, Notifications, Data and About tabs
+- Choose the language of the app (Messenger itself is displayed in your Facebook account language)
+
 ## Requirements
 
 - macOS 15 Sequoia or later
@@ -57,7 +59,17 @@ Add a file to message
 3. Drag Messenger Companion into Applications.
 4. Launch the app.
 
-The application is ad-hoc signed and not notarized by Apple. macOS may require manual authorization on first launch.
+The application is signed with an Apple Developer ID certificate and notarized by Apple, so it opens normally on first launch. The DMG contains the application and a Readme.
+
+## Verify your download
+
+Each release publishes the SHA-256 checksum of the DMG (in `SHA256SUMS.txt` and in the release notes). To check your download:
+
+```bash
+shasum -a 256 Messenger-Companion-2.5.0.dmg
+```
+
+The result must match the published checksum.
 
 ## Privacy
 

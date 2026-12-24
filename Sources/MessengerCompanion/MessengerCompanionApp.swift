@@ -13,10 +13,17 @@ import os
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var mainWindow: NSWindow?
+    /// Empêche App Nap de suspendre l'observation des messages en arrière-plan.
+    private var backgroundActivity: NSObjectProtocol?
 
     // MARK: - Lifecycle
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NotificationManager.shared.configure()
+        backgroundActivity = ProcessInfo.processInfo.beginActivity(
+            options: .userInitiatedAllowingIdleSystemSleep,
+            reason: "Réception des nouveaux messages Messenger")
+
         let nc = NotificationCenter.default
         nc.addObserver(forName: NSApplication.didHideNotification, object: nil, queue: .main) { _ in
             os_log(.info, log: appLog, "Application passe en arrière-plan (fenêtre masquée)")
@@ -79,6 +86,13 @@ struct MessengerCompanionApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var viewModel = AppState()
     @State private var showAbout = false
+    @AppStorage(AppLanguage.key) private var language = AppLanguage.system.rawValue
+
+    /// Lit `language` pour que les menus se mettent à jour quand la langue change.
+    private func text(_ french: String, _ english: String) -> String {
+        _ = language
+        return tr(french, english)
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -99,29 +113,34 @@ struct MessengerCompanionApp: App {
         .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button("À propos de Messenger Companion") {
+                Button(text("À propos de Messenger Companion", "About Messenger Companion")) {
                     showAbout = true
                 }
             }
             CommandGroup(after: .appTermination) {
-                Button("Vérifier les mises à jour…") {
+                Button(text("Vérifier les mises à jour…", "Check for Updates…")) {
                     // Placeholder: could link to GitHub releases
                 }
                 .disabled(true)
             }
             CommandMenu("Messenger") {
-                Button("Actualiser") {
+                Button(text("Actualiser", "Refresh")) {
                     viewModel.refresh()
                 }
                 .keyboardShortcut("r", modifiers: [.command])
 
-                Button("Retour") {
+                Button(text("Aller aux messages", "Go to Messages")) {
+                    viewModel.goToMessages()
+                }
+                .keyboardShortcut("m", modifiers: [.command, .shift])
+
+                Button(text("Retour", "Back")) {
                     viewModel.goBack()
                 }
                 .keyboardShortcut("[", modifiers: [.command])
                 .disabled(!viewModel.canGoBack)
 
-                Button("Avant") {
+                Button(text("Avant", "Forward")) {
                     viewModel.goForward()
                 }
                 .keyboardShortcut("]", modifiers: [.command])
@@ -129,7 +148,7 @@ struct MessengerCompanionApp: App {
 
                 Divider()
 
-                Button("Ouvrir dans Safari") {
+                Button(text("Ouvrir dans Safari", "Open in Safari")) {
                     viewModel.openInSafari()
                 }
                 .keyboardShortcut("s", modifiers: [.command, .shift])

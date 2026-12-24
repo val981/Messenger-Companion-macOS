@@ -1,6 +1,6 @@
 #!/bin/bash
 ###############################################################################
-#  package_dmg.sh — Packaging DMG pour Messenger Companion 2.3.1
+#  package_dmg.sh — Packaging DMG pour Messenger Companion 2.5.0
 #  Utilise exclusivement les outils natifs macOS + Python/Pillow.
 ###############################################################################
 
@@ -11,12 +11,12 @@ set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_NAME="Messenger Companion"
 APP_BUNDLE="$PROJECT_DIR/$APP_NAME.app"
-DIST_DIR="$PROJECT_DIR/dist/2.3.1"
-DMG_NAME="Messenger-Companion-2.3.1.dmg"
+DIST_DIR="$PROJECT_DIR/dist/2.5.0"
+DMG_NAME="Messenger-Companion-2.5.0.dmg"
 DMG_PATH="$DIST_DIR/$DMG_NAME"
 
 EXPECTED_BUNDLE_ID="com.user.messengercompanion"
-EXPECTED_VERSION="2.3.1"
+EXPECTED_VERSION="2.5.0"
 
 # ── Fonctions utilitaires ────────────────────────────────────────────────────
 
@@ -49,7 +49,33 @@ ARCH=$(lipo -info "$APP_BUNDLE/Contents/MacOS/$APP_NAME" 2>&1 | sed -n 's/.*arch
 log "Architecture : $ARCH"
 
 SIGN_INFO=$(codesign -dv --verbose=2 "$APP_BUNDLE" 2>&1 | grep -E '^(Signature|CodeDirectory)' || true)
-log "Signature : adhoc (non sandboxé)"
+if xcrun stapler validate "$APP_BUNDLE" >/dev/null 2>&1; then
+    NOTARIZED=1
+    log "Signature : Developer ID, notarisée (non sandboxé)"
+else
+    NOTARIZED=0
+    log "Signature : adhoc, non notarisée (non sandboxé)"
+fi
+
+# Adapte les textes livrés (Readme.txt, notes de version) quand l'application est notarisée.
+mark_notarized() {
+python3 - "$1" <<'PY'
+import re, sys
+path = sys.argv[1]
+s = open(path, encoding='utf-8').read()
+s = re.sub(r'Premier lancement : Signature ad hoc \(non notarized\)\. Si macOS bloque :\n  xattr[^\n]*\n',
+           'Premier lancement : application signée (Developer ID) et notarisée par Apple.\n'
+           '  Si macOS demande une confirmation, cliquez sur « Ouvrir ».\n', s)
+s = re.sub(r'First launch : Ad-hoc signed \(not notarized\)\. If macOS blocks:\n  xattr[^\n]*\n',
+           'First launch : signed (Developer ID) and notarized by Apple.\n'
+           '  If macOS asks for confirmation, click "Open".\n', s)
+s = s.replace("- L'application n'est pas notarized par Apple (signature ad hoc uniquement).",
+              "- Application signée (Developer ID) et notarisée par Apple.")
+s = re.sub(r"Si macOS affiche un avertissement de sécurité au premier lancement :\n\n    xattr[^\n]*\n\nCette commande ne désactive pas Gatekeeper\.\n\n",
+           "L'application est notarisée par Apple : aucune manipulation n'est nécessaire au premier lancement.\n\n", s)
+open(path, 'w', encoding='utf-8').write(s)
+PY
+}
 
 if [ -f "$APP_BUNDLE/Contents/Resources/AppIcon.icns" ]; then
     log "Icône définitive : AppIcon.icns présente"
@@ -77,7 +103,7 @@ log "Bundle copié dans staging"
 
 cat > "$STAGING/Readme.txt" << 'README'
 ═══════════════════════════════════════════════════════════
-  Messenger Companion 2.3.1
+  Messenger Companion 2.5.0
   Une fenêtre macOS dédiée à Messenger · A dedicated macOS window for Messenger
 ═══════════════════════════════════════════════════════════
 
@@ -127,6 +153,7 @@ Independent third-party application. Not affiliated with Meta Platforms, Inc.
 README
 
 log "Readme.txt créé"
+[ "$NOTARIZED" = 1 ] && mark_notarized "$STAGING/Readme.txt"
 
 # ── 5. Image de fond du DMG (Python / Pillow) ────────────────────────────────
 
@@ -136,7 +163,7 @@ BG_FILE="$STAGING/.background/bg.png"
 
 mkdir -p "$STAGING/.background"
 
-python3 - "$BG_FILE" "$BG_WIDTH" "$BG_HEIGHT" << 'PYEOF'
+python3 - "$BG_FILE" "$BG_WIDTH" "$BG_HEIGHT" << 'PYEOF' || warn "Pillow absent : image de fond ignorée (non utilisée)"
 import sys
 from PIL import Image, ImageDraw
 
@@ -314,7 +341,7 @@ rm -rf "$VERIFY_MOUNT" 2>/dev/null || true
 log "Remplacement atomique de l'ancien DMG..."
 
 if [ -f "$DMG_PATH" ]; then
-    BACKUP_DMG="$DIST_DIR/.backup-Messenger-Companion-2.3.1-$(date +%Y%m%d-%H%M%S).dmg"
+    BACKUP_DMG="$DIST_DIR/.backup-Messenger-Companion-2.5.0-$(date +%Y%m%d-%H%M%S).dmg"
     log "Ancien DMG sauvegardé vers : $BACKUP_DMG"
     cp "$DMG_PATH" "$BACKUP_DMG"
 fi
@@ -401,8 +428,17 @@ rm -rf "$FINAL_MOUNT" 2>/dev/null || true
 
 # ── 12. Notes de version ─────────────────────────────────────────────────────
 
-cat > "$DIST_DIR/RELEASE_NOTES_2.3.1.md" << 'NOTES'
-# Notes de version — Messenger Companion 2.3.1
+cat > "$DIST_DIR/RELEASE_NOTES_2.5.0.md" << 'NOTES'
+# Notes de version — Messenger Companion 2.5.0
+
+## Nouveautés
+
+- Notifications macOS natives (nom de l'expéditeur, aperçu, son, regroupement par conversation).
+- Badge sur l'icône du Dock : nombre de conversations non lues.
+- Pièces jointes : le sélecteur de fichiers s'ouvre de nouveau.
+- Messagerie seule : la barre Facebook est masquée sur les pages de messages.
+- Choix de la langue de l'application (système, français, anglais).
+- Fenêtre de réglages refaite (⌘,).
 
 ## Fonctionnalités
 
@@ -431,7 +467,7 @@ cat > "$DIST_DIR/RELEASE_NOTES_2.3.1.md" << 'NOTES'
 
 ## Compatibilité
 
-- macOS 14.0 (Sonoma) ou ultérieur
+- macOS 15.0 (Sequoia) ou ultérieur
 - Architecture Apple Silicon (arm64)
 
 ## Installation
@@ -453,7 +489,8 @@ Cette commande ne désactive pas Gatekeeper.
 *© 2026 Messenger Companion. Tous droits réservés.*
 NOTES
 
-log "RELEASE_NOTES_2.3.1.md écrit"
+[ "$NOTARIZED" = 1 ] && mark_notarized "$DIST_DIR/RELEASE_NOTES_2.5.0.md"
+log "RELEASE_NOTES_2.5.0.md écrit"
 
 # ── 13. Résumé final ─────────────────────────────────────────────────────────
 
@@ -468,7 +505,7 @@ log "    Taille : $DMG_SIZE ($DMG_SIZE_BYTES octets)"
 log "    SHA-256  : $SHA256"
 log "  - SHA256SUMS.txt"
 log "  - Readme.txt"
-log "  - RELEASE_NOTES_2.3.1.md"
+log "  - RELEASE_NOTES_2.5.0.md"
 log ""
 log "Pour installer :"
 log "  open \"$DIST_DIR/$DMG_NAME\""

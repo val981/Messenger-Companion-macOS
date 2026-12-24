@@ -10,6 +10,7 @@
 import SwiftUI
 
 struct ToolbarView: View {
+    let language: String // redessine la barre quand la langue change
     let canGoBack: Bool
     let canGoForward: Bool
     let isLoading: Bool
@@ -85,7 +86,7 @@ struct ToolbarView: View {
                 actionButton(
                     systemImage: "safari",
                     action: onOpenInSafari,
-                    tooltip: "Ouvrir dans Safari"
+                    tooltip: tr("Ouvrir dans Safari", "Open in Safari")
                 )
 
                 Divider()
@@ -95,7 +96,7 @@ struct ToolbarView: View {
                 actionButton(
                     systemImage: "gearshape",
                     action: onOpenSettings,
-                    tooltip: "Paramètres"
+                    tooltip: tr("Paramètres", "Settings")
                 )
 
                 // Bouton de confirmation 2FA (visible uniquement quand nécessaire)
@@ -126,17 +127,17 @@ struct ToolbarView: View {
                 .progressViewStyle(.circular)
                 .controlSize(.small)
                 .foregroundStyle(.secondary)
-                .help("Chargement en cours…")
+                .help(tr("Chargement en cours…", "Loading…"))
         } else if isMessengerLoaded {
             Image(systemName: "lock.shield.fill")
                 .font(.system(size: 10))
                 .foregroundStyle(.green)
-                .help("Connexion sécurisée")
+                .help(tr("Connexion sécurisée", "Secure connection"))
         } else {
             Image(systemName: "circle.dashed")
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
-                .help("En attente de connexion")
+                .help(tr("En attente de connexion", "Waiting for connection"))
         }
     }
 
@@ -161,7 +162,6 @@ struct ToolbarView: View {
                 : Color.clear.cornerRadius(6)
         )
         .help("Cmd + \(shortcutKey.uppercased())")
-        .keyboardShortcut(KeyEquivalent(shortcutKey.uppercased().first!))
         .disabled(!isActive)
     }
 
@@ -196,7 +196,7 @@ struct ToolbarView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.white)
 
-                Text("Continuer")
+                Text(tr("Continuer", "Continue"))
                     .font(.system(size: 12, weight: .medium, design: .default))
                     .foregroundStyle(.white)
             }
@@ -212,7 +212,7 @@ struct ToolbarView: View {
             )
             .cornerRadius(6)
         )
-        .help("J'ai confirmé la connexion sur Facebook — Recharger Messenger")
+        .help(tr("J'ai confirmé la connexion sur Facebook — Recharger Messenger", "I confirmed the login on Facebook — Reload Messenger"))
     }
 }
 
@@ -222,6 +222,7 @@ struct ToolbarView: View {
 #Preview {
     VStack(spacing: 0) {
         ToolbarView(
+            language: "system",
             canGoBack: true,
             canGoForward: false,
             isLoading: false,

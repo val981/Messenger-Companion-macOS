@@ -11,13 +11,16 @@ import SwiftUI
 
 struct ContentView: View {
     @ObservedObject var viewModel: AppState
-    @State private var showSettings = false
+    @Environment(\.openSettings) private var openSettings
     @Binding var showAbout: Bool
+    @AppStorage(AppLanguage.key) private var language = AppLanguage.system.rawValue
 
     var body: some View {
-        VStack(spacing: 0) {
+        let _ = language // redessine la vue quand la langue change
+        return VStack(spacing: 0) {
             // === Toolbar native ===
             ToolbarView(
+                language: language,
                 canGoBack: viewModel.canGoBack,
                 canGoForward: viewModel.canGoForward,
                 isLoading: viewModel.isLoading,
@@ -28,7 +31,7 @@ struct ContentView: View {
                 onGoForward: { viewModel.goForward() },
                 onRefresh: { viewModel.refresh() },
                 onOpenInSafari: { viewModel.openInSafari() },
-                onOpenSettings: { showSettings = true },
+                onOpenSettings: { openSettings() },
                 onConfirm2FA: { viewModel.confirm2FA() }
             )
 
@@ -57,14 +60,17 @@ struct ContentView: View {
                 }
             }
         }
+        // Recharge la messagerie dans la nouvelle langue.
+        .onChange(of: language) { _, _ in
+            viewModel.goToMessages()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openAccountLanguage)) { _ in
+            viewModel.openAccountLanguageSettings()
+        }
         .onAppear {
             viewModel.initialize()
         }
         .frame(minWidth: 900, minHeight: 620)
-        .sheet(isPresented: $showSettings) {
-            SettingsView()
-                .frame(width: 520, height: 380)
-        }
         .sheet(isPresented: $showAbout) {
             AboutWindow()
         }
@@ -89,14 +95,14 @@ struct ContentView: View {
                     .font(.system(size: 14))
                     .foregroundStyle(.blue)
 
-                Text("J'ai confirmé sur Facebook — Continuer")
+                Text(tr("J'ai confirmé sur Facebook — Continuer", "I confirmed on Facebook — Continue"))
                     .font(.system(size: 13, weight: .regular, design: .default))
                     .foregroundStyle(.primary)
 
                 Spacer()
 
                 Button(action: { viewModel.confirm2FA() }) {
-                    Text("Recharger")
+                    Text(tr("Recharger", "Reload"))
                         .font(.system(size: 12, weight: .medium, design: .default))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
@@ -143,7 +149,7 @@ struct ContentView: View {
                     .padding(.horizontal, 20)
 
                 HStack(spacing: 10) {
-                    Button("Recharger") {
+                    Button(tr("Recharger", "Reload")) {
                         viewModel.refresh()
                     }
                     .buttonStyle(.plain)
@@ -160,8 +166,8 @@ struct ContentView: View {
                         .cornerRadius(6)
                     )
 
-                    Button("Ouvrir dans Safari") {
-                        NSWorkspace.shared.open(URL(string: "https://www.messenger.com/")!)
+                    Button(tr("Ouvrir dans Safari", "Open in Safari")) {
+                        viewModel.openInSafari()
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
@@ -188,12 +194,12 @@ struct ContentView: View {
 
             VStack(spacing: 24) {
                 // Progression circulaire
-                ProgressView(value: progress, total: 1.0)
-                    .progressViewStyle(CircularProgressViewStyle(tint: .blue))
+                ProgressView()
+                    .controlSize(.large)
                     .scaleEffect(1.2)
 
                 // Texte de statut
-                Text("Chargement de Messenger…")
+                Text(tr("Chargement de Messenger…", "Loading Messenger…"))
                     .font(.system(size: 14, weight: .regular, design: .default))
                     .foregroundStyle(.secondary)
             }
@@ -217,7 +223,7 @@ struct ContentView: View {
                     .symbolRenderingMode(.multicolor)
 
                 // Titre
-                Text("Connexion interrompue")
+                Text(tr("Connexion interrompue", "Connection interrupted"))
                     .font(.system(size: 17, weight: .semibold, design: .default))
                     .foregroundStyle(.primary)
 
@@ -231,13 +237,12 @@ struct ContentView: View {
 
                 // Boutons d'action
                 HStack(spacing: 14) {
-                    Button("Réessayer") {
+                    Button(tr("Réessayer", "Retry")) {
                         viewModel.loadMessenger()
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.white)
                     .font(.system(size: 13, weight: .medium, design: .default))
-                    .keyboardShortcut("r", modifiers: [.command])
                     .frame(minWidth: 110)
                     .padding(.vertical, 8)
                     .background(
@@ -249,8 +254,8 @@ struct ContentView: View {
                     )
                     .cornerRadius(8)
 
-                    Button("Ouvrir dans Safari") {
-                        NSWorkspace.shared.open(URL(string: "https://www.messenger.com/")!)
+                    Button(tr("Ouvrir dans Safari", "Open in Safari")) {
+                        viewModel.openInSafari()
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.secondary)

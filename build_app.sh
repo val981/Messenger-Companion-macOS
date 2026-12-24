@@ -2,7 +2,7 @@
 # build_app.sh — Script de compilation de Messenger Companion
 # Utilise Swift Package Manager pour produire le bundle .app
 
-set -e
+set -eo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$SCRIPT_DIR"
@@ -85,9 +85,9 @@ cat > "$APP_PATH/Contents/Info.plist" << 'PLIST_EOF'
     <key>CFBundleIdentifier</key>
     <string>com.user.messengercompanion</string>
     <key>CFBundleVersion</key>
-    <string>2.3.1</string>
+    <string>2.5.0</string>
     <key>CFBundleShortVersionString</key>
-    <string>2.3.1</string>
+    <string>2.5.0</string>
     <key>CFBundleExecutable</key>
     <string>Messenger Companion</string>
     <key>CFBundleIconFile</key>
@@ -161,6 +161,46 @@ if [ -f "$ICON_SOURCE" ]; then
 else
     echo "  ⚠ Attention: AppIcon.icns introuvé dans Resources/Icons/Messenger-Companion-Icon-Pack/"
     echo "    L'application affichera l'icône par défaut de macOS."
+fi
+
+# Catalogue d'icône compilé (Assets.car + CFBundleIconName), en complément de l'icns :
+# source d'icône des macOS récents, visée ici pour les notifications. Doit précéder la signature.
+ICONSET="$PROJECT_DIR/Resources/Icons/Messenger-Companion-Icon-Pack/AppIcon.iconset"
+if xcrun --find actool >/dev/null 2>&1; then
+    ICON_WORK=$(mktemp -d)
+    APPICONSET="$ICON_WORK/Assets.xcassets/AppIcon.appiconset"
+    mkdir -p "$APPICONSET" "$ICON_WORK/out"
+    cp "$ICONSET"/*.png "$APPICONSET/"
+    {
+        echo '{"images":['
+        SEP=''
+        for SIZE in 16 32 128 256 512; do
+            for SCALE in 1 2; do
+                SUFFIX=''
+                if [ "$SCALE" = 2 ]; then SUFFIX='@2x'; fi
+                printf '%s{"idiom":"mac","size":"%sx%s","scale":"%sx","filename":"icon_%sx%s%s.png"}' \
+                    "$SEP" "$SIZE" "$SIZE" "$SCALE" "$SIZE" "$SIZE" "$SUFFIX"
+                SEP=','
+            done
+        done
+        echo '],"info":{"version":1,"author":"xcode"}}'
+    } > "$APPICONSET/Contents.json"
+
+    if ! xcrun actool "$ICON_WORK/Assets.xcassets" --compile "$ICON_WORK/out" \
+            --platform macosx --minimum-deployment-target 15.0 --app-icon AppIcon \
+            --output-partial-info-plist "$ICON_WORK/partial.plist" > "$ICON_WORK/actool.log" 2>&1 \
+            || [ ! -f "$ICON_WORK/out/Assets.car" ]; then
+        cat "$ICON_WORK/actool.log"
+        echo "ERREUR : compilation de l'icône (actool) échouée."
+        exit 1
+    fi
+    cp "$ICON_WORK/out/Assets.car" "$APP_PATH/Contents/Resources/Assets.car"
+    /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string AppIcon" "$APP_PATH/Contents/Info.plist"
+    rm -rf "$ICON_WORK"
+    echo "  ✓ Icône compilée: Assets.car (CFBundleIconName=AppIcon)"
+else
+    echo "  ⚠ actool absent (Xcode complet requis) : Assets.car non généré,"
+    echo "    les notifications garderont probablement l'icône générique."
 fi
 
 # Signature ad-hoc obligatoire pour les notifications macOS
